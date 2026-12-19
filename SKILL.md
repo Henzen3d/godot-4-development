@@ -1,7 +1,7 @@
 ---
 name: godot-4-development
 description: Operational specialist for Godot Engine 4.x for AI coding agents and developers. Use for creating, editing, debugging, testing, running, inspecting, and iterating Godot 4.x projects, including typed GDScript 2.0, scenes, Nodes, Resources, InputMap, signals, 2D/3D physics, responsive UI, animation, audio, shaders, networking, export, and MCP automation. Prioritize inspecting the actual project, using active MCP tools, and verifiable validation before declaring success.
-compatibility: AI Agents (Antigravity, Claude Code, Cursor, Hermes) + Godot 4.x + Compatible Godot MCP (tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP or equivalent).
+compatibility: AI Agents (Antigravity, Claude Code, Cursor, Hermes) + Godot 4.x + Bundled godot-mcp/ (or tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP).
 license: MIT
 ---
 
@@ -118,6 +118,7 @@ flowchart TD
 
 The Godot MCP ecosystem has multiple active implementations with different architectures:
 
+- **Bundled `godot-mcp/`** (zero-dependency Node.js 20+ + pure GDScript 2.0 addon for **Godot 4.8 standard**, no `.NET` required): 65 operations across project/`InputMap`/autoloads, UID-preserving rename, `gdscript_lsp`, `gdscript_rename_symbol`, `lookup_godot_api`, `capture_movie`, `.tscn`/`.tres`/signals (without deprecated `load_steps`), physics/audio/shader/UI theme (4.8 sounds)/animation helpers, typed GDScript 2.0 scaffolding, headless validation/diagnostics/tests/export, an undoable **EditorPlugin** (`127.0.0.1:6550`), and a **Runtime Bridge** (`127.0.0.1:9090`). Supports `GODOT_MCP_TOOL_MODE=compact` (`godot_catalog` + `godot_call`), `GODOT_PATH`, and `GODOT_MCP_ALLOWED_DIRS`. Install the addon into a project with `bridge_install` (see `godot-mcp/README.md`).
 - **`tugcantopaloglu/godot-mcp`** (Node, fork of `Coding-Solo/godot-mcp`, requires Godot 4.4+): 170 tools spanning project, scene, node, script, resource, UI, audio, physics, input injection, and runtime bridge operations. Recent additions include `validate_script(s)`, `get_project_diagnostics`, `gdscript_lsp`, `lookup_godot_api`, `run_project_tests` (GUT/gdUnit4), `capture_movie`, CI pipeline management, and undoable edits in the open editor (`editor_bridge`, `editor_edit`). Set `GODOT_MCP_TOOL_MODE=compact` to expose only 2 tools (`godot_catalog`, `godot_call`, ~170 tokens instead of ~25k); `GODOT_PATH` and `GODOT_MCP_ALLOWED_DIRS` configure the binary and allowed roots. On Windows, if the client cannot spawn `npx`, use `cmd.exe` with `["/d", "/c", "npx", "--yes", "@tugcantopaloglu/godot-mcp@latest"]`.
 - **`IvanMurzak/Godot-MCP`** (AssetLib #5245, Apache-2.0, C# addon + `godot-cli`): RQL-based tools (`rql-query`, `rql-mutate`, `rql-schema`, `script-*`, `screenshot-*`, `game-run`). Requires the **.NET** editor of Godot 4.3+ and the .NET SDK (project needs a C# solution, even for GDScript-only games). The addon connects out to ai-game.dev (cloud) or a local GameDev-MCP-Server and opens no port itself.
 

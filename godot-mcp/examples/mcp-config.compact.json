@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "godot-4-8": {
+      "command": "node",
+      "args": ["d:/Projetos/godot-4-development/godot-mcp/src/server.mjs"],
+      "env": {
+        "GODOT_PATH": "C:\\Path\\To\\Godot_v4.8-stable_win64_console.exe",
+        "GODOT_MCP_TOOL_MODE": "compact",
+        "GODOT_MCP_ALLOWED_DIRS": "D:\\Projetos"
+      }
+    }
+  }
+}

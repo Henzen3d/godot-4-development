@@ -1,0 +1,284 @@
+extends Node
+
+## Runtime bridge autoload listening on 127.0.0.1:9090 (loopback only).
+## Allows AI agents to inspect the live SceneTree, read/mutate nodes,
+## inject InputMap actions, capture screenshots, and evaluate expressions.
+
+const JsonRpc := preload("res://addons/godot_mcp_bridge/json_rpc_peer.gd")
+
+const DEFAULT_PORT: int = 9090
+const MAX_LOGS: int = 500
+
+var _tcp_server: TCPServer = TCPServer.new()
+var _clients: Array[Dictionary] = []
+var _port: int = DEFAULT_PORT
+var _logs: Array[String] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var env_port: String = OS.get_environment("GODOT_MCP_RUNTIME_PORT")
+	if env_port.is_valid_int():
+		_port = int(env_port)
+
+	var err: Error = _tcp_server.listen(_port, "127.0.0.1")
+	if err != OK:
+		push_warning("[McpRuntimeBridge] Failed to listen on 127.0.0.1:%d (error %d)" % [_port, err])
+		return
+	record_log("McpRuntimeBridge listening on 127.0.0.1:%d" % _port)
+
+
+func record_log(message: String) -> void:
+	_logs.append("[%d] %s" % [Time.get_ticks_msec(), message])
+	if _logs.size() > MAX_LOGS:
+		_logs.pop_front()
+
+
+func _exit_tree() -> void:
+	for client: Dictionary in _clients:
+		var peer: StreamPeerTCP = client["peer"]
+		peer.disconnect_from_host()
+	_clients.clear()
+	if _tcp_server.is_listening():
+		_tcp_server.stop()
+
+
+func _process(_delta: float) -> void:
+	if not _tcp_server.is_listening():
+		return
+
+	while _tcp_server.is_connection_available():
+		var peer: StreamPeerTCP = _tcp_server.take_connection()
+		if peer != null:
+			_clients.append({"peer": peer, "buffer": ""})
+
+	var alive: Array[Dictionary] = []
+	for client: Dictionary in _clients:
+		var peer: StreamPeerTCP = client["peer"]
+		peer.poll()
+		var status: StreamPeerTCP.Status = peer.get_status()
+		if status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE:
+			continue
+
+		var available: int = peer.get_available_bytes()
+		if available > 0:
+			var chunk: String = peer.get_utf8_string(available)
+			var buf: String = str(client["buffer"]) + chunk
+			while buf.contains("\n"):
+				var idx: int = buf.find("\n")
+				var line: String = buf.substr(0, idx).strip_edges()
+				buf = buf.substr(idx + 1)
+				if not line.is_empty():
+					_handle_line(peer, line)
+			client["buffer"] = buf
+
+		alive.append(client)
+
+	_clients = alive
+
+
+func _handle_line(peer: StreamPeerTCP, line: String) -> void:
+	var parser: JSON = JSON.new()
+	if parser.parse(line) != OK or not (parser.data is Dictionary):
+		JsonRpc.send_error(peer, null, -32700, "Invalid JSON request")
+		return
+
+	var req: Dictionary = parser.data
+	var req_id: Variant = req.get("id", null)
+	var method: String = str(req.get("method", ""))
+	var params: Dictionary = req.get("params", {}) if req.get("params", null) is Dictionary else {}
+
+	match method:
+		"ping":
+			JsonRpc.send_result(peer, req_id, {
+				"role": "runtime",
+				"godotVersion": Engine.get_version_info().get("string", "unknown"),
+			})
+		"game_get_state":
+			var cur: Node = get_tree().current_scene
+			JsonRpc.send_result(peer, req_id, {
+				"currentScene": cur.scene_file_path if cur != null else "",
+				"currentSceneRoot": String(cur.name) if cur != null else "",
+				"fps": Engine.get_frames_per_second(),
+				"nodeCount": get_tree().get_node_count(),
+				"paused": get_tree().paused,
+				"ticksMsec": Time.get_ticks_msec(),
+			})
+		"game_get_scene_tree":
+			var root_path: String = str(params.get("rootPath", "/root"))
+			var max_depth: int = int(params.get("maxDepth", 10))
+			var start_node: Node = get_node_or_null(NodePath(root_path))
+			if start_node == null:
+				JsonRpc.send_error(peer, req_id, -32002, "Node not found: %s" % root_path)
+				return
+			JsonRpc.send_result(peer, req_id, {
+				"tree": JsonRpc.serialize_node_tree(start_node, max_depth),
+			})
+		"game_get_node":
+			_cmd_get_node(peer, req_id, params)
+		"game_set_node_property":
+			_cmd_set_property(peer, req_id, params)
+		"game_call_method":
+			_cmd_call_method(peer, req_id, params)
+		"game_inject_input":
+			_cmd_inject_input(peer, req_id, params)
+		"game_screenshot":
+			_cmd_screenshot(peer, req_id, params)
+		"game_eval":
+			_cmd_eval(peer, req_id, params)
+		"game_get_logs":
+			var cursor: int = max(0, int(params.get("cursor", 0)))
+			var limit: int = clamp(int(params.get("limit", 200)), 1, 500)
+			var slice: Array[String] = _logs.slice(cursor, min(_logs.size(), cursor + limit))
+			JsonRpc.send_result(peer, req_id, {
+				"lines": slice,
+				"cursor": cursor,
+				"nextCursor": cursor + slice.size(),
+				"total": _logs.size(),
+			})
+		"game_control":
+			_cmd_control(peer, req_id, params)
+		_:
+			JsonRpc.send_error(peer, req_id, -32601, "Unknown runtime method: %s" % method)
+
+
+func _cmd_get_node(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var node_path: String = str(params.get("nodePath", ""))
+	var node: Node = get_node_or_null(NodePath(node_path))
+	if node == null:
+		JsonRpc.send_error(peer, req_id, -32002, "Node not found: %s" % node_path)
+		return
+	var props: Array = params.get("properties", []) if params.get("properties", null) is Array else []
+	var data: Dictionary = {
+		"name": String(node.name),
+		"type": node.get_class(),
+		"path": String(node.get_path()),
+	}
+	if props.is_empty():
+		for common: String in ["position", "global_position", "rotation", "scale", "velocity", "visible", "text"]:
+			if common in node:
+				data[common] = node.get(StringName(common))
+	else:
+		for p: Variant in props:
+			var p_name: String = str(p)
+			data[p_name] = node.get(StringName(p_name))
+	JsonRpc.send_result(peer, req_id, data)
+
+
+func _cmd_set_property(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var node_path: String = str(params.get("nodePath", ""))
+	var prop: String = str(params.get("property", ""))
+	var node: Node = get_node_or_null(NodePath(node_path))
+	if node == null:
+		JsonRpc.send_error(peer, req_id, -32002, "Node not found: %s" % node_path)
+		return
+	node.set(StringName(prop), JsonRpc.decode_variant(params.get("value", null)))
+	JsonRpc.send_result(peer, req_id, {"updated": true, "nodePath": node_path, "property": prop})
+
+
+func _cmd_call_method(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var node_path: String = str(params.get("nodePath", ""))
+	var method_name: String = str(params.get("method", ""))
+	var raw_args: Array = params.get("args", []) if params.get("args", null) is Array else []
+	var node: Node = get_node_or_null(NodePath(node_path))
+	if node == null:
+		JsonRpc.send_error(peer, req_id, -32002, "Node not found: %s" % node_path)
+		return
+	if not node.has_method(StringName(method_name)):
+		JsonRpc.send_error(peer, req_id, -32601, "Node has no method: %s" % method_name)
+		return
+	var decoded_args: Array = []
+	for a: Variant in raw_args:
+		decoded_args.append(JsonRpc.decode_variant(a))
+	var ret: Variant = node.callv(StringName(method_name), decoded_args)
+	JsonRpc.send_result(peer, req_id, {"result": ret})
+
+
+func _cmd_inject_input(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var kind: String = str(params.get("kind", ""))
+	match kind:
+		"action_press":
+			var action: StringName = StringName(str(params.get("action", "")))
+			Input.action_press(action, float(params.get("strength", 1.0)))
+		"action_release":
+			var action: StringName = StringName(str(params.get("action", "")))
+			Input.action_release(action)
+		"action_tap":
+			var action: StringName = StringName(str(params.get("action", "")))
+			var duration_ms: int = max(16, int(params.get("durationMs", 100)))
+			Input.action_press(action, float(params.get("strength", 1.0)))
+			get_tree().create_timer(float(duration_ms) / 1000.0).timeout.connect(
+				func() -> void: Input.action_release(action)
+			)
+		"key_press", "key_release":
+			var ev: InputEventKey = InputEventKey.new()
+			ev.keycode = int(params.get("keycode", 0)) as Key
+			ev.pressed = (kind == "key_press")
+			Input.parse_input_event(ev)
+		"mouse_click":
+			var btn: InputEventMouseButton = InputEventMouseButton.new()
+			btn.button_index = int(params.get("button", 1)) as MouseButton
+			btn.position = Vector2(float(params.get("x", 0.0)), float(params.get("y", 0.0)))
+			btn.pressed = true
+			Input.parse_input_event(btn)
+			var up: InputEventMouseButton = btn.duplicate() as InputEventMouseButton
+			up.pressed = false
+			Input.parse_input_event(up)
+		_:
+			JsonRpc.send_error(peer, req_id, -32602, "Unknown input kind: %s" % kind)
+			return
+	JsonRpc.send_result(peer, req_id, {"injected": true, "kind": kind})
+
+
+func _cmd_screenshot(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var output_path: String = str(params.get("outputPath", "user://mcp_game_screenshot.png"))
+	var img: Image = get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		JsonRpc.send_error(peer, req_id, -32003, "Failed to capture viewport image.")
+		return
+	var global_path: String = ProjectSettings.globalize_path(output_path)
+	var err: Error = img.save_png(global_path)
+	JsonRpc.send_result(peer, req_id, {
+		"saved": err == OK,
+		"path": global_path,
+		"width": img.get_width(),
+		"height": img.get_height(),
+	})
+
+
+func _cmd_eval(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var expr_text: String = str(params.get("expression", ""))
+	var expr: Expression = Expression.new()
+	var parse_err: Error = expr.parse(expr_text)
+	if parse_err != OK:
+		JsonRpc.send_error(peer, req_id, -32602, "Expression parse error: %s" % expr.get_error_text())
+		return
+	var base: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	var result: Variant = expr.execute([], base, true)
+	if expr.has_execute_failed():
+		JsonRpc.send_error(peer, req_id, -32004, "Expression execute error: %s" % expr.get_error_text())
+		return
+	JsonRpc.send_result(peer, req_id, {"value": result})
+
+
+func _cmd_control(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
+	var cmd: String = str(params.get("command", ""))
+	match cmd:
+		"pause":
+			get_tree().paused = true
+		"unpause":
+			get_tree().paused = false
+		"change_scene":
+			var scene_path: String = str(params.get("scenePath", ""))
+			var err: Error = get_tree().change_scene_to_file(scene_path)
+			if err != OK:
+				JsonRpc.send_error(peer, req_id, -32005, "Failed to change scene: %s (err %d)" % [scene_path, err])
+				return
+		"quit":
+			JsonRpc.send_result(peer, req_id, {"quitting": true})
+			get_tree().quit()
+			return
+		_:
+			JsonRpc.send_error(peer, req_id, -32602, "Unknown control command: %s" % cmd)
+			return
+	JsonRpc.send_result(peer, req_id, {"ok": true, "command": cmd})

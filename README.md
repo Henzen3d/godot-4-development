@@ -22,7 +22,7 @@ This repository provides structured guidelines, GDScript 2.0 idiom patterns, and
 - **Audio & Buses**: Sound buses, `AudioStreamRandomizer`, native polyphony, and pooled one-shot SFX.
 - **Shaders**: 2D (`canvas_item`) and 3D (`spatial`) shaders, screen reading, instance uniforms, and production effects.
 - **High-Level Multiplayer**: RPC annotations, scene replication, multiplayer spawners/synchronizers, and HTTP APIs.
-- **Godot MCP Integration**: Ready for Model Context Protocol servers (`tugcantopaloglu/godot-mcp` with 170 tools and a compact 2-tool mode, `IvanMurzak/Godot-MCP` RQL toolset + `godot-cli`).
+- **Godot MCP Integration**: Includes a bundled zero-dependency **Godot 4.8 MCP server + GDScript EditorPlugin & Runtime Bridge** (`godot-mcp/`, 65 tools, `full`/`compact` mode) and also supports external MCP servers (`tugcantopaloglu/godot-mcp`, `IvanMurzak/Godot-MCP`).
 
 ### 🧭 Version Coverage
 
@@ -44,6 +44,11 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
 ├── MANIFEST.md                  # Bundle manifest, MCP compatibility, and changelog
 ├── README.md                    # Repository overview and setup instructions
 ├── LICENSE                      # MIT License
+├── godot-mcp/                   # Bundled zero-dependency Godot 4.8 MCP server + GDScript addon
+│   ├── src/                     # Node.js 20+ MCP stdio server (65 tools, full & compact modes)
+│   ├── addons/godot_mcp_bridge/ # Pure GDScript EditorPlugin (6550) & Runtime Bridge (9090)
+│   ├── examples/                # Ready-to-use client MCP configs (full & compact)
+│   └── tests/                   # Automated Node.js test suite
 └── references/                  # Detailed on-demand topic guides
     ├── gdscript-4.x.md          # GDScript 2.0 best practices and modern syntax
     ├── scenes-and-nodes.md      # SceneTree, node hierarchy, spawning, and event buses
@@ -68,7 +73,29 @@ You can use this skill immediately with **Antigravity IDE, Claude Code, Cursor, 
 
 ## 🔌 Connecting Godot MCP Servers (Optional)
 
-To grant your AI agent **hands-on editor automation and runtime inspection superpowers**, you can connect an external Godot MCP server:
+To grant your AI agent **hands-on editor automation and runtime inspection superpowers**, you can use the **bundled MCP server** included in this repository or connect an external Godot MCP server:
+
+### Option 0 (Bundled): `godot-mcp/` (Zero-dependency Node.js 20+ + pure GDScript 2.0 addon)
+Designed for **Godot 4.8 standard (GDScript)** — no `.NET` SDK and no `npm install` required. Exposes **65 operations** across project/`InputMap`/autoload management, UID-preserving file rename, symbol rename, `gdscript_lsp`, `lookup_godot_api` (`ClassDB`), `capture_movie`, `.tscn`/`.tres`/signal editing, physics/audio/shader/UI theme/animation scaffolding, headless validation/diagnostics/testing/export, an undoable **EditorPlugin** (`127.0.0.1:6550`), and a live **Runtime Bridge** (`127.0.0.1:9090`).
+
+```json
+{
+  "mcpServers": {
+    "godot-4-8": {
+      "command": "node",
+      "args": ["/path/to/godot-4-development/godot-mcp/src/server.mjs"],
+      "env": {
+        "GODOT_PATH": "/path/to/godot",
+        "GODOT_MCP_TOOL_MODE": "full"
+      }
+    }
+  }
+}
+```
+
+- Set `"GODOT_MCP_TOOL_MODE": "compact"` to expose only `godot_catalog` and `godot_call`.
+- Call `bridge_install` with your game's `projectPath` to copy and enable `addons/godot_mcp_bridge/`.
+- See [godot-mcp/README.md](godot-mcp/README.md) for the full tool catalog and client configs.
 
 ### Option A: `tugcantopaloglu/godot-mcp` (Node.js — headless tooling, diagnostics & runtime bridge)
 Requires Node.js and Godot 4.4+. Add to your `mcp_config.json` or client settings:
