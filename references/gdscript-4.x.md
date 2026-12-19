@@ -19,9 +19,9 @@ const DEFAULT_SPEED: float = 300.0
 var current_health: int = 100
 var is_alive: bool = true
 
-# Typed Arrays and Dictionaries
+# Typed Arrays and Dictionaries (typed Dictionaries require Godot 4.4+)
 var inventory: Array[ItemData] = []
-var player_stats: Dictionary = {} # Or Dictionary[String, Variant]
+var player_stats: Dictionary[String, int] = {} # Use plain Dictionary = {} on Godot 4.0–4.3
 
 # Strictly typed returns and parameters
 func apply_damage(amount: int, knockback_vector: Vector2 = Vector2.ZERO) -> bool:
@@ -164,13 +164,10 @@ extends CharacterBody2D
 @export var speed: float = 200.0
 @export var jump_velocity: float = -400.0
 
-# Get project default gravity
-var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
-
 func _physics_process(delta: float) -> void:
-    # 1. Apply gravity
+    # 1. Apply gravity (get_gravity() requires Godot 4.3+ and respects Area2D gravity overrides)
     if not is_on_floor():
-        velocity.y += gravity * delta
+        velocity += get_gravity() * delta
     
     # 2. Jump
     if Input.is_action_just_pressed("jump") and is_on_floor():
@@ -202,3 +199,51 @@ func _physics_process(delta: float) -> void:
 | Scene Unique Nodes | `get_node("Path/To/Node")` | `%UniqueNodeName` |
 | Input Vector | `Vector2(Input.get_action_strength(...))` | `Input.get_vector("left", "right", "up", "down")` |
 | Tween Creation | `var t = Tween.new(); add_child(t)` | `var t = create_tween()` |
+| Tilemaps | `TileMap` (deprecated in 4.3+) | `TileMapLayer` (4.3+) |
+| Body Gravity | `ProjectSettings.get_setting(...)` | `get_gravity()` (4.3+) |
+
+---
+
+## 8. Simple Save/Load (`ConfigFile` & JSON)
+
+Use `user://` for all player save data (never write saves to `res://`, which is read-only after export):
+
+```gdscript
+const SAVE_PATH := "user://save_data.cfg"
+
+func save_progress(high_score: int, level_index: int) -> void:
+	var config := ConfigFile.new()
+	config.set_value("progress", "high_score", high_score)
+	config.set_value("progress", "level_index", level_index)
+	var err := config.save(SAVE_PATH)
+	if err != OK:
+		push_error("Failed to save progress: %s" % error_string(err))
+
+func load_progress() -> Dictionary:
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return {"high_score": 0, "level_index": 1}
+	return {
+		"high_score": config.get_value("progress", "high_score", 0),
+		"level_index": config.get_value("progress", "level_index", 1),
+	}
+```
+
+For larger or nested save states (inventories, quests), serialize a `Dictionary` with `JSON.stringify()` / `JSON.parse_string()` via `FileAccess.open("user://save.json", FileAccess.WRITE)`.
+
+---
+
+## 9. Documentation Comments & Godot 4.8 Tooling
+
+Godot 4.8 supports admonition callouts (`[note]`, `[warning]`, `[tip]`, `[important]`) directly inside GDScript `##` documentation comments:
+
+```gdscript
+## Applies damage to the character and triggers knockback.
+## [note]Uses static typing for edit-time validation.[/note]
+## [warning]Must be called on the authority peer in multiplayer.[/warning]
+func apply_damage(amount: int) -> void:
+    pass
+```
+
+- **Symbol Renaming (4.8+):** Godot 4.8 adds experimental project-wide symbol renaming across GDScript files and scenes.
+- **Compatibility Notes (4.8):** `.NET` builds require **.NET 10+**; `GDScriptTextDocument` removed `codeLens` and `colorPresentation` (relevant for external LSP plugins).

@@ -31,7 +31,7 @@ Master (0 dB)
 ```
 
 ### Controlling Volume via Code (Decibels vs Linear)
-UI sliders operate on linear scale $0.0$ to $1.0$. Godot handles volume in decibels ($-\infty$ to $0\text{ dB}$):
+UI sliders operate on linear scale `0.0` to `1.0`. Godot handles volume in decibels (`-inf` to `0 dB`):
 ```gdscript
 func set_bus_volume(bus_name: String, linear_value: float) -> void:
     var bus_idx := AudioServer.get_bus_index(bus_name)
@@ -46,7 +46,7 @@ func set_bus_volume(bus_name: String, linear_value: float) -> void:
 
 In Godot 4, use the built-in `AudioStreamRandomizer` resource in the Inspector to prevent repetitive auditory fatigue:
 - **Streams:** Add 2 to 5 sound variations (e.g., 4 distinct footstep recordings).
-- **Random Pitch:** Set `random_pitch = 1.15` (varies pitch by $\pm 15\%$ on each trigger).
+- **Random Pitch:** Set `random_pitch = 1.15` (varies pitch by ±15% on each trigger).
 - **Random Volume:** Set `random_volume_offset_db = 1.5`.
 
 ---
@@ -98,3 +98,10 @@ func crossfade_to_music(new_stream: AudioStream, duration: float = 1.5) -> void:
     # Fade in new track
     tween.tween_property(%MusicPlayer, "volume_db", 0.0, duration)
 ```
+
+---
+
+## 7. Godot 4.8 Audio & Web Export Improvements
+
+- **Control UI Sound Triggers (4.8+):** Use native `Control` sound effect support for standard button/menu SFX instead of wiring manual `AudioStreamPlayer` signals everywhere.
+- **Web Audio API (4.8+):** Godot 4.8 hardens Web/HTML5 audio output using the browser's Web Audio API, reducing latency and fixing looping/compression bugs with MP3 and Ogg Vorbis streams.

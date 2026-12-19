@@ -35,6 +35,7 @@ This repository provides structured guidelines, GDScript 2.0 idiom patterns, and
 └── references/              # Detailed on-demand topic guides
     ├── gdscript-4.x.md      # GDScript 2.0 best practices and modern syntax
     ├── scenes-and-nodes.md  # SceneTree, node hierarchy, and event buses
+    ├── tscn-and-project-files.md # Safe .tscn, .uid, and project.godot editing
     ├── physics-2d-3d.md     # 2D & 3D character movement and physics
     ├── ui.md                # Responsive UI, controls, and focus handling
     ├── animation.md         # AnimationTree, state machines, and tweens

@@ -91,7 +91,7 @@ void fragment() {
     outline += texture(TEXTURE, UV + vec2(size.x, 0.0)).a;
     outline += texture(TEXTURE, UV + vec2(0.0, -size.y)).a;
     outline += texture(TEXTURE, UV + vec2(0.0, size.y)).a;
-    outline = min(outline, 1.0) - alpha;
+    outline = clamp(min(outline, 1.0) - alpha, 0.0, 1.0);
     
     vec4 tex_color = texture(TEXTURE, UV);
     COLOR = mix(tex_color, outline_color, outline);
@@ -113,6 +113,9 @@ uniform float burn_size : hint_range(0.0, 0.1) = 0.04;
 
 void fragment() {
     vec4 tex_color = texture(TEXTURE, UV);
+    if (tex_color.a <= 0.0) {
+        discard;
+    }
     float noise_val = texture(noise_texture, UV).r;
     
     // Discard fragment if noise is below threshold
@@ -122,7 +125,7 @@ void fragment() {
     
     // Glowing burn edge along cut line
     if (noise_val < dissolve_amount + burn_size) {
-        COLOR = burn_color;
+        COLOR = vec4(burn_color.rgb, tex_color.a);
     } else {
         COLOR = tex_color;
     }
@@ -151,7 +154,27 @@ void fragment() {
 
 ---
 
+### E. 3D Fresnel / Rim Glow Shader (Spatial)
+Highlights silhouettes of 3D characters, pickups, or sci-fi shields:
+
+```glsl
+shader_type spatial;
+
+uniform vec4 base_color : source_color = vec4(0.15, 0.25, 0.45, 1.0);
+uniform vec4 rim_color : source_color = vec4(0.3, 0.8, 1.0, 1.0);
+uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
+uniform float rim_intensity : hint_range(0.0, 5.0) = 1.5;
+
+void fragment() {
+    float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
+    ALBEDO = base_color.rgb;
+    EMISSION = rim_color.rgb * fresnel * rim_intensity;
+}
+```
+
+---
+
 ## 4. Best Practices & Performance
 
 1. **Avoid unnecessary `discard` on mobile:** The `discard` instruction disables early-Z optimizations on older mobile GPUs. For isolated 2D sprites, it is safe.
-2. **Reuse materials:** When multiple enemies share the same flash shader, share a single `ShaderMaterial` instance or use `set_instance_shader_parameter()` to tweak individual values without breaking draw-call batching.
+2. **Reuse materials:** When multiple enemies share the same flash shader, share a single `ShaderMaterial` instance and use `set_instance_shader_parameter()` to tweak individual values without breaking draw-call batching. Note that `set_instance_shader_parameter()` only works for uniforms declared with the `instance uniform` qualifier (e.g., `instance uniform float flash_modifier = 0.0;`).

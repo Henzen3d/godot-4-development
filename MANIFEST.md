@@ -1,8 +1,8 @@
 # Bundle Manifest
 
-**Version:** 2.1  
-**Updated:** 2026-08-16  
-**Target Engine:** Godot Engine 4.x (GDScript 2.0 / .NET)
+**Version:** 2.3  
+**Updated:** 2026-12-19  
+**Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8)
 
 ---
 
@@ -11,6 +11,7 @@
 - `SKILL.md` — Main router and essential operations manual.
 - `references/gdscript-4.x.md` — Complete guide to GDScript 2.0, static typing, annotations, Callables, lambdas, and Custom Resources.
 - `references/scenes-and-nodes.md` — Node architecture, scene trees, "Call Down, Signal Up" rule, lifecycle, and Signal Bus.
+- `references/tscn-and-project-files.md` — Safe text editing rules for `.tscn`, `.tres`, `.uid`, `project.godot`, `InputMap`, and standard project layout.
 - `references/physics-2d-3d.md` — 2D/3D physics simulation (`CharacterBody`), movement, collisions, raycasts, and navigation.
 - `references/ui.md` — Godot 4 UI system, Containers, Anchor Presets, Size Flags, themes, and gamepad/keyboard focus navigation.
 - `references/animation.md` — `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, and transitions with `Tween`.

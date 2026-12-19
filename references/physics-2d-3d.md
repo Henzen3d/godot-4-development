@@ -55,17 +55,16 @@ extends CharacterBody2D
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.1
 
-var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
 
 func _physics_process(delta: float) -> void:
-    # 1. Update timers
+    # 1. Update timers (get_gravity() is built-in since Godot 4.3+ and respects Area2D gravity)
     if is_on_floor():
         coyote_timer = coyote_time
     else:
         coyote_timer = maxf(0.0, coyote_timer - delta)
-        velocity.y += gravity * delta
+        velocity += get_gravity() * delta
     
     if Input.is_action_just_pressed("jump"):
         jump_buffer_timer = jump_buffer_time
@@ -161,3 +160,65 @@ func _physics_process(_delta: float) -> void:
     velocity = move_dir * movement_speed
     move_and_slide()
 ```
+
+---
+
+## 7. Top-Down 2D Movement Controller
+
+For Zelda-like RPGs, shooters, or arena games where gravity is not used:
+
+```gdscript
+class_name TopDownController
+extends CharacterBody2D
+
+@export var max_speed: float = 220.0
+@export var acceleration: float = 1600.0
+@export var friction: float = 1800.0
+
+func _physics_process(delta: float) -> void:
+	# Input.get_vector normalizes diagonals automatically
+	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input_dir != Vector2.ZERO:
+		velocity = velocity.move_toward(input_dir * max_speed, acceleration * delta)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+	move_and_slide()
+```
+
+---
+
+## 8. Basic 3D Movement Controller (`CharacterBody3D`)
+
+```gdscript
+class_name PlayerController3D
+extends CharacterBody3D
+
+@export var speed: float = 5.0
+@export var jump_velocity: float = 4.5
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = jump_velocity
+
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
+	if direction != Vector3.ZERO:
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, speed)
+		velocity.z = move_toward(velocity.z, 0.0, speed)
+
+	move_and_slide()
+```
+
+---
+
+## 9. 3D Physics Engine Note (Godot 4.6+ Jolt Default)
+
+- Starting in **Godot 4.6**, **Jolt Physics** is the default 3D physics engine for new projects (replacing `GodotPhysics3D`), providing improved stability and performance.
+- Inspect `physics/3d/physics_engine` in `project.godot` before assuming `GodotPhysics3D`-specific quirks.
+- Standard `CharacterBody3D` and `RigidBody3D` scripts remain API-compatible across both engines.

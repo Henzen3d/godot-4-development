@@ -106,10 +106,17 @@ func play_hit_flash(sprite: CanvasItem) -> void:
 
 ## 5. Optimization & Synchronization Tips
 
-- **Animation Process Mode:** For physics-dependent animations, set `AnimationPlayer.playback_process_mode` to `PHYSICS` to prevent jitter.
+- **Animation Process Mode:** For physics-dependent animations, set `AnimationPlayer.callback_mode_process` to `AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS` (replaces the deprecated `playback_process_mode` from 4.0–4.1) to prevent jitter.
 - **`animation_finished` Signal:** Prefer awaiting the signal over manual timers to detect animation completion:
   ```gdscript
   animation_player.play("attack")
   await animation_player.animation_finished
   can_act = true
   ```
+
+---
+
+## 6. Godot 4.6–4.8 3D Animation & VFX Additions
+
+- **`Trail3D` (Godot 4.8+):** Built-in 3D trail renderer for sword slashes, projectiles, rockets, and magic effects — supports lifetime tracking by duration or distance, billboard modes, world-space UV pinning, and custom `spatial` shaders without third-party plugins.
+- **Reworked Inverse Kinematics (Godot 4.6+):** Modern modular IK solver and constraint framework for 3D character foot placement, aiming, and procedural limb adjustments.

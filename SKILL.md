@@ -18,7 +18,7 @@ Treat the engine as a coherent system of **Nodes + Scenes + SceneTree + Signals 
 
 ## Golden Rules
 
-1. **Discover the Real Version**: Identify the exact Godot version (4.0, 4.2, 4.3, 4.4+) before depending on version-specific APIs (e.g., 2D/3D physics interpolation in 4.3+, typed dictionaries, etc.).
+1. **Discover the Real Version**: Identify the exact Godot version (4.0–4.8) before depending on version-specific APIs (e.g., `get_gravity()` and physics interpolation in 4.3+, typed dictionaries and `.uid` files in 4.4+).
 2. **Inspect Before Editing**: Read existing scene files (`.tscn`), scripts (`.gd`), resources (`.tres`), and `project.godot` before proposing changes.
 3. **Zero Hallucination**: Never invent classes, methods, properties, signals, nodes, or MCP tools that do not exist in the current version.
 4. **No Legacy Code**: Do not mix Godot 3.x patterns with 4.x (avoid `yield`, `KinematicBody`, string-based signal connections, `onready` without `@`, etc.).
@@ -35,6 +35,18 @@ Treat the engine as a coherent system of **Nodes + Scenes + SceneTree + Signals 
 
 ---
 
+## Version Highlights (Godot 4.3 – 4.8)
+
+| Version | Key Additions & Breaking Notes |
+|---|---|
+| **4.3+** | `get_gravity()` on physics bodies; `TileMapLayer` replaces deprecated `TileMap`; 2D/3D physics interpolation. |
+| **4.4+** | Sidecar `.uid` files for scripts/shaders; typed `Dictionary[K, V]` syntax. |
+| **4.6+** | **Jolt Physics** as default 3D physics engine; reworked 3D Inverse Kinematics (IK) solver/constraint framework; Modern editor theme & floatable docks. |
+| **4.7+** | Native HDR output across desktop/mobile/XR; improved 2D scene painter. |
+| **4.8** | Built-in `Trail3D` VFX node; native sound effect triggers on `Control` UI nodes; GDScript doc comment admonitions (`[note]`, `[warning]`, `[tip]`, `[important]`); experimental project-wide Symbol Renaming (`GH-117949`); Main Screens as Docks; sturdier Web Audio API & Web Editor Debugger; `.NET` builds now require **.NET 10+**; LSP breaking change (`GDScriptTextDocument` removed `codeLens` and `colorPresentation`). |
+
+---
+
 ## Skill Architecture
 
 This `SKILL.md` acts as the central router. Load the corresponding reference file on demand:
@@ -43,6 +55,7 @@ This `SKILL.md` acts as the central router. Load the corresponding reference fil
 |---|---|
 | `references/gdscript-4.x.md` | GDScript 2.0, static typing, annotations (`@export`, `@onready`), Callables, lambdas, and Custom Resources. |
 | `references/scenes-and-nodes.md` | SceneTree architecture, node lifecycle, unique scene nodes (`%Node`), Signal Bus, and scene loading. |
+| `references/tscn-and-project-files.md` | Safe text editing for `.tscn`, `.tres`, `.uid` files, `project.godot`, `InputMap`, and standard folder layout. |
 | `references/physics-2d-3d.md` | `CharacterBody2D/3D`, `move_and_slide()`, collisions (layers/masks), raycasts, slopes, coyote time, and Navigation. |
 | `references/ui.md` | `Control`, Containers, Anchor Presets, Size Flags, themes (`StyleBoxFlat`), accessibility, and focus navigation. |
 | `references/animation.md` | `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, and `Tween` recipes. |
@@ -110,7 +123,7 @@ The Godot MCP ecosystem has multiple active implementations (e.g., `tugcantopalo
 
 Treat game development as a complete, polished, and iterative loop:
 
-$$\text{Game Loop} \rightarrow \text{Player (Movement/Physics)} \rightarrow \text{World/Obstacles} \rightarrow \text{Interaction} \rightarrow \text{UI/HUD} \rightarrow \text{Audio/Feedback} \rightarrow \text{Save/Progression}$$
+`Game Loop → Player (Movement/Physics) → World/Obstacles → Interaction → UI/HUD → Audio/Feedback → Save/Progression`
 
 Whenever implementing a new feature, validate:
 1. **Where does it live in the SceneTree?** (Dedicated node with single responsibility).

@@ -107,7 +107,7 @@ func apply_custom_button_style(button: Button) -> void:
 Under `project.godot > display/window/stretch`:
 - **`mode`**:
   - `canvas_items`: Recommended for 2D HD/4K or 3D games (UI and vector text render at native monitor resolution).
-  - `viewport`: Recommended for Pixel Art games with fixed low internal resolution (e.g., $320 \times 180$).
+  - `viewport`: Recommended for Pixel Art games with fixed low internal resolution (e.g., 320x180).
 - **`aspect`**:
   - `keep`: Preserves aspect ratio with letterboxing (e.g., 16:9 on 21:9 displays).
   - `expand`: Allows viewport or UI to expand and fill available screen width/height.
@@ -120,3 +120,9 @@ Under `project.godot > display/window/stretch`:
 - **Layer 5:** Dialogue boxes, subtitles, tooltips.
 - **Layer 10:** Pause Menu (`process_mode = PROCESS_MODE_ALWAYS`).
 - **Layer 100:** Screen transitions (black fade in/out), loading screens, FPS debugger overlay.
+
+---
+
+## 8. Built-in Control Sound Effects (Godot 4.8+)
+
+Godot 4.8 adds built-in sound effect triggers directly on `Control` nodes (such as buttons and containers), reducing boilerplate `AudioStreamPlayer` wiring for hover/click UI feedback while still routing through the `UI` audio bus.
