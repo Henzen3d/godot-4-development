@@ -190,3 +190,65 @@ Use groups for logical categorization:
   # Call method on all nodes in a group
   get_tree().call_group("enemies", "alert_target", player_position)
   ```
+
+---
+
+## 8. Safe Pause Handling (`get_tree().paused`)
+
+Setting `get_tree().paused = true` freezes every node whose `process_mode` is `PROCESS_MODE_PAUSABLE` (the default via `INHERIT`). If your Pause Menu is pausable too, the player gets locked out and cannot unpause.
+
+- Set the **Pause Menu** node (and any pause-controller node) to **`process_mode = Node.PROCESS_MODE_ALWAYS`** (or `PROCESS_MODE_WHEN_PAUSED`).
+- Leave gameplay nodes (player, enemies, spawners, `Camera2D` shake) on `PROCESS_MODE_PAUSABLE` / `PROCESS_MODE_INHERIT` so they freeze cleanly.
+- If you create a `Tween` while the game is paused (e.g., menu fade-in), call `tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)` so it keeps animating.
+
+```gdscript
+# PauseMenu.gd (set process_mode = PROCESS_MODE_ALWAYS in Inspector or _ready)
+extends CanvasLayer
+
+func _ready() -> void:
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    visible = false
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event.is_action_pressed("ui_cancel"):
+        toggle_pause()
+
+func toggle_pause() -> void:
+    var should_pause := not get_tree().paused
+    get_tree().paused = should_pause
+    visible = should_pause
+```
+
+---
+
+## 9. `Camera2D` Setup & Screen Shake
+
+Use `Camera2D.offset` (not `position`) for screen shake so you never fight camera tracking or smoothing:
+
+```gdscript
+# GameCamera2D.gd (attached to a Camera2D node)
+extends Camera2D
+
+@export var decay_rate: float = 5.0
+var _shake_strength: float = 0.0
+var _rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+    _rng.randomize()
+
+func add_shake(strength: float) -> void:
+    _shake_strength = maxf(_shake_strength, strength)
+
+func _process(delta: float) -> void:
+    if _shake_strength > 0.01:
+        offset = Vector2(
+            _rng.randf_range(-_shake_strength, _shake_strength),
+            _rng.randf_range(-_shake_strength, _shake_strength)
+        )
+        _shake_strength = lerpf(_shake_strength, 0.0, decay_rate * delta)
+    elif offset != Vector2.ZERO:
+        _shake_strength = 0.0
+        offset = Vector2.ZERO
+```
+
+> Always shake `offset`, leave `position_smoothing_enabled = true` for smooth player follow, and keep `process_mode` pausable so shaking freezes cleanly when the game pauses.
