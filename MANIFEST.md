@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.3  
+**Version:** 2.4  
 **Updated:** 2026-12-19  
 **Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8)
 
@@ -8,17 +8,17 @@
 
 ## Package Structure
 
-- `SKILL.md` — Main router and essential operations manual.
-- `references/gdscript-4.x.md` — Complete guide to GDScript 2.0, static typing, annotations, Callables, lambdas, and Custom Resources.
-- `references/scenes-and-nodes.md` — Node architecture, scene trees, "Call Down, Signal Up" rule, lifecycle, and Signal Bus.
-- `references/tscn-and-project-files.md` — Safe text editing rules for `.tscn`, `.tres`, `.uid`, `project.godot`, `InputMap`, and standard project layout.
-- `references/physics-2d-3d.md` — 2D/3D physics simulation (`CharacterBody`), movement, collisions, raycasts, and navigation.
-- `references/ui.md` — Godot 4 UI system, Containers, Anchor Presets, Size Flags, themes, and gamepad/keyboard focus navigation.
-- `references/animation.md` — `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, and transitions with `Tween`.
-- `references/audio.md` — Audio system, audio buses, `AudioStreamRandomizer`, pooling, and sound feedback.
-- `references/shaders.md` — 2D (`canvas_item`) and 3D (`spatial`) shaders, uniforms, screen-reading textures, and practical effects.
-- `references/networking.md` — High-level multiplayer, scene synchronization, annotated RPCs, and HTTP integration.
-- `references/godot-mcp-tools.md` — Operational manual for integrating with Godot MCP servers (discovery, headless, bridge, and runtime).
+- `SKILL.md` — Main router and essential operations manual (Agent Skills frontmatter with `license: MIT`).
+- `references/gdscript-4.x.md` — Complete guide to GDScript 2.0, static typing, annotations, `await`, Callables, lambdas, Custom Resources, save/load, and 4.8 tooling notes.
+- `references/scenes-and-nodes.md` — Node architecture, scene trees, "Call Down, Signal Up" rule, lifecycle, Signal Bus, safe spawning, and threaded scene loading.
+- `references/tscn-and-project-files.md` — Safe text editing rules for `.tscn`, `.tres`, `.uid`, `project.godot`, `InputMap`, standard project layout, and headless verification commands.
+- `references/physics-2d-3d.md` — 2D/3D physics simulation (`CharacterBody`), movement, collisions, raycasts, hitboxes, navigation, and the 4.6+ Jolt default.
+- `references/ui.md` — Godot 4 UI system, Containers, Anchor Presets, Size Flags, themes, focus navigation, 4.8 theme sound items, and 4.8 UI notes.
+- `references/animation.md` — `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, `Tween` recipes, `Trail3D`, and the reworked 4.6+ IK.
+- `references/audio.md` — Audio system, audio buses, `AudioStreamRandomizer`, polyphony, pooled SFX, music crossfades, and 4.8 UI/Web audio notes.
+- `references/shaders.md` — 2D (`canvas_item`) and 3D (`spatial`) shaders, uniforms, screen-reading textures, instance uniforms, and practical effects.
+- `references/networking.md` — High-level multiplayer, scene synchronization, annotated RPCs, authority notes, and HTTP integration.
+- `references/godot-mcp-tools.md` — Operational manual for Godot MCP servers (ecosystem and versions, discovery, headless/editor bridge/runtime, security, and playtesting).
 
 ---
 
@@ -32,18 +32,32 @@
 
 ## Provenance and MCP Compatibility
 
-This bundle is designed to operate resiliently across multiple Godot MCP environments:
-- **`tugcantopaloglu/godot-mcp`**: Comprehensive suite of 157 tools (project management, headless scenes, nodes, scripts, UI, audio, physics, and runtime bridge).
-- **`IvanMurzak/Godot-MCP` (Godot Asset Library #5245)**: C# plugin featuring 42 tools organized into 12 functional families for the Godot 4.3+ editor.
+This bundle is designed to operate resiliently across multiple Godot MCP environments (snapshot as of 2026-12-19):
+- **`tugcantopaloglu/godot-mcp`** (Node.js, fork of `Coding-Solo/godot-mcp`, requires Godot 4.4+): **170 tools** spanning project management, headless and editor-bridged scene operations, nodes, scripts, resources, UI, audio, physics, networking, input injection, and the runtime bridge. Includes `validate_script(s)`, `get_project_diagnostics`, `gdscript_lsp`, `gdscript_rename`, `lookup_godot_api`, `run_project_tests` (GUT/gdUnit4), `capture_movie`, `manage_ci_pipeline`, and undoable edits in the open editor (`editor_bridge`, `editor_get_state`, `editor_edit`). Supports `GODOT_MCP_TOOL_MODE=compact` (2 tools, ~170 tokens instead of ~25k), `GODOT_PATH`, and `GODOT_MCP_ALLOWED_DIRS`. `run_project` installs the runtime bridge on a per-run loopback port; TCP `127.0.0.1:9090` applies only to a manually registered `McpInteractionServer` autoload.
+- **`IvanMurzak/Godot-MCP` (Godot Asset Library #5245, Apache-2.0)**: C# editor addon + `godot-cli` for the **.NET** build of Godot 4.3–4.8 (tested in CI on 4.3 through 4.8). Exposes an RQL-based toolset (`rql-query`, `rql-mutate`, `rql-schema`, `script-*`, `csharp-exec`, `screenshot-*`, `game-run`, opt-in `console-*`/`reflection-*`/`runtime-errors-*`) rather than one tool per operation. The addon opens no port and connects out to ai-game.dev (cloud, default) or a local GameDev-MCP-Server; installed via `godot-cli install-plugin` or AssetLib (C# solution and NuGet references required).
 
-**Discovery Policy:** The AI agent should never assume the presence of a hardcoded MCP tool name without first inspecting the schema exposed by the active agent/Godot MCP session.
+**Discovery Policy:** The AI agent should never assume the presence of a hardcoded MCP tool name without first inspecting the schema exposed by the active agent/Godot MCP session (in compact mode: `godot_catalog` → `godot_call`).
 
 ---
 
 ## Security and Validation Policy
 
-- **Path Traversal Prevention:** All file operations must sanitize paths, ensuring they remain strictly within the `res://` scope or project directory.
+- **Path Traversal Prevention:** All file operations must sanitize paths, ensuring they remain strictly within the `res://` scope or project directory (use `GODOT_MCP_ALLOWED_DIRS` where supported).
 - **Multi-Level Validation:** A code change is only considered complete after:
-  1. *Static Validation:* No syntax or type errors;
-  2. *Scene Validation:* Integrity of nodes and resource references in `.tscn`;
+  1. *Static Validation:* No syntax or type errors (`godot --headless --check-only --script <file>`, or MCP `validate_script(s)`);
+  2. *Scene Validation:* Integrity of nodes and resource references in `.tscn` (`godot --headless --path <project> --import`);
   3. *Runtime Validation:* Behavior verified visually or via debugger logs when supported by the environment.
+
+---
+
+## Changelog
+
+### 2.4 — 2026-12-19
+- **Code recipe fixes:** frame-rate-independent deceleration (`* delta` with `move_toward`) in the 2D and 3D controllers; spawning and one-shot SFX now parent nodes *before* assigning `global_position`; `Area2D` hitbox damage read dynamically with an invulnerability guard and post-`await` validity checks; threaded scene loading is a guarded state machine that handles `THREAD_LOAD_FAILED` / `THREAD_LOAD_INVALID_RESOURCE`; `HTTPRequest` connects once instead of leaking a one-shot connection when `request()` fails; `AnimationTree.active` and physics callback mode made explicit; `animation_finished` snippets verify which animation ended; audio bus volume handles unknown buses and `-inf` dB; music crossfades cancel overlapping tweens; hit-flash usage notes the HDR 2D requirement and shared-material behavior; outline shader notes the transparent-padding requirement; focus neighbor recipe uses `get_path_to()`.
+- **Godot 4.5–4.8 accuracy:** added 4.5 to the version table; corrected 2D Scene Painter to "introduced in 4.7, improved in 4.8"; expanded 4.8 notes (theme sound items with `GUI Theme Bus` routing, texture mip streaming, Android SDK manager, `resize_font_to_fit`, `SpinBox.format`, `ui_toggle_fullscreen`, Balloon auto-focus strategy, unfocused joypad handling, `inference_on_variant` as error, inner-class inheritance restriction, `foldingRange` LSP removal) and linked the official upgrade guide; corrected `AudioStreamRandomizer` semantics, `max_polyphony` (4.3+), and migration table entries.
+- **Text scene format:** `load_steps` documented as deprecated since 4.6 (not written in new files; formula kept for files saved by 4.5 and earlier); `.uid` sidecars scoped to scripts and shaders; node `unique_id` attribute noted; minimal 4.8 `.tscn` example and headless `--import` / `--check-only --script` verification commands added.
+- **MCP ecosystem refresh:** corrected tool counts and architecture for `tugcantopaloglu/godot-mcp` (170 tools, compact mode, validation/LSP/tests/editor bridge, env vars, Windows `npx` workaround, per-run bridge port) and `IvanMurzak/Godot-MCP` (RQL toolset, `godot-cli`, .NET editor requirement, cloud/local relay, no open port).
+- **Packaging:** `license: MIT` added to `SKILL.md` frontmatter; README MCP setup options, highlights, and repository tree updated.
+
+### 2.3 — 2026-12-19
+- Godot 4.6–4.8 update (Trail3D, Control UI sounds, doc-comment admonitions, symbol renaming, Web Audio/Web editor fixes, .NET 10 minimum, LSP changes) and reference bug fixes.

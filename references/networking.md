@@ -108,9 +108,11 @@ func send_input_to_server(direction: Vector2) -> void:
 2. **`MultiplayerSynchronizer`:**
    - Add as child of `Player`.
    - In Inspector, define the properties to synchronize (e.g., `:position`, `:velocity`, `:rotation`).
-   - Configure sync rate (e.g., 20 Hz / 50ms) to preserve bandwidth.
+   - Configure the sync rate to preserve bandwidth: `replication_interval` is in **seconds** and defaults to `0.0` (replicate on every network frame). Set `replication_interval = 0.05` for 20 Hz.
 
 ---
+
+> **Authority check:** property replication and RPCs only apply on the multiplayer authority (`set_multiplayer_authority()`). Server-spawned entities are owned by the server (`1`) by default — call `player.set_multiplayer_authority(peer_id)` on the server when the client should drive its own input/transform.
 
 ## 5. Web & REST API Integration (`HTTPRequest`)
 
@@ -119,19 +121,31 @@ extends Node
 
 @onready var http_request: HTTPRequest = %HTTPRequest
 
+func _ready() -> void:
+    # Connect once. A one-shot connection (CONNECT_ONE_SHOT) stays connected if
+    # request() fails, so the next call would error on "already connected".
+    http_request.request_completed.connect(_on_request_completed)
+
 func fetch_leaderboard() -> void:
-    http_request.request_completed.connect(_on_request_completed, CONNECT_ONE_SHOT)
+    if http_request.requesting:
+        return # HTTPRequest allows only one active request at a time
     var headers: PackedStringArray = ["Content-Type: application/json"]
     var error := http_request.request("https://api.mygame.com/scores", headers, HTTPClient.METHOD_GET)
     if error != OK:
-        push_error("Error sending HTTP request")
+        push_error("Error sending HTTP request: %s" % error_string(error))
 
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-    if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-        var json_string := body.get_string_from_utf8()
-        var json_data: Variant = JSON.parse_string(json_string)
-        if json_data is Array:
-            print("Leaderboard received: ", json_data)
-    else:
+    if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
         push_error("HTTP Error: result=%d, response_code=%d" % [result, response_code])
+        return
+    
+    var json_string := body.get_string_from_utf8()
+    var json_data: Variant = JSON.parse_string(json_string)
+    if json_data == null:
+        push_error("Invalid JSON in leaderboard response")
+        return
+    if json_data is Array:
+        print("Leaderboard received: ", json_data)
 ```
+
+> `HTTPRequest` only works on desktop/mobile/native exports where the request node is in the SceneTree; on Web it relies on the browser's fetch, so the remote server must allow CORS. For finer control (streaming, custom verbs, headers) use `HTTPClient` directly.

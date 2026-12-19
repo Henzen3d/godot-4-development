@@ -66,10 +66,15 @@ Controlled via GDScript:
 ```gdscript
 func take_damage() -> void:
     var mat := sprite.material as ShaderMaterial
+    if mat == null:
+        push_warning("Sprite has no ShaderMaterial; hit flash skipped")
+        return
     var tween := create_tween()
     tween.tween_property(mat, "shader_parameter/flash_modifier", 1.0, 0.05)
     tween.tween_property(mat, "shader_parameter/flash_modifier", 0.0, 0.1)
 ```
+
+> This tweens the **material**, so every sprite sharing that `ShaderMaterial` flashes together. For independent per-enemy flashes on a shared material, declare `instance uniform float flash_modifier : hint_range(0.0, 1.0) = 0.0;` and drive it with `set_instance_shader_parameter()` (see §4).
 
 ---
 
@@ -97,6 +102,8 @@ void fragment() {
     COLOR = mix(tex_color, outline_color, outline);
 }
 ```
+
+> **Note:** this samples neighbors *inside* the sprite's UV space, so the outline needs transparent padding around the artwork (extra margin in the texture or atlas region); otherwise the sampler clamps to the edge and the outline is clipped at the quad boundary.
 
 ---
 
@@ -177,4 +184,30 @@ void fragment() {
 ## 4. Best Practices & Performance
 
 1. **Avoid unnecessary `discard` on mobile:** The `discard` instruction disables early-Z optimizations on older mobile GPUs. For isolated 2D sprites, it is safe.
-2. **Reuse materials:** When multiple enemies share the same flash shader, share a single `ShaderMaterial` instance and use `set_instance_shader_parameter()` to tweak individual values without breaking draw-call batching. Note that `set_instance_shader_parameter()` only works for uniforms declared with the `instance uniform` qualifier (e.g., `instance uniform float flash_modifier = 0.0;`).
+2. **Reuse materials:** When multiple enemies share the same flash shader, share a single `ShaderMaterial` instance and use `set_instance_shader_parameter()` to tweak individual values without breaking draw-call batching. It only works for uniforms declared with the `instance uniform` qualifier:
+
+```glsl
+shader_type canvas_item;
+
+instance uniform float flash_modifier : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+
+void fragment() {
+    vec4 tex_color = texture(TEXTURE, UV);
+    COLOR.rgb = mix(tex_color.rgb, flash_color.rgb, flash_modifier);
+    COLOR.a = tex_color.a;
+}
+```
+
+```gdscript
+func flash_once() -> void:
+    var tween := create_tween()
+    tween.tween_method(_apply_flash, 1.0, 0.0, 0.15)
+
+func _apply_flash(amount: float) -> void:
+    sprite.set_instance_shader_parameter("flash_modifier", amount)
+```
+
+- `instance uniform` values are **not** read from/animated via `shader_parameter/...` paths or the Inspector — always use `set_instance_shader_parameter()` / `get_instance_shader_parameter()`.
+- `CanvasItem` (2D) and `GeometryInstance3D` (3D) both expose these methods in Godot 4. Instance uniforms are fully supported in the Forward+ and Mobile renderers; the Compatibility (OpenGL) renderer has historically had gaps and glitches with them, so verify visuals there before relying on the technique.
+3. **Custom 3D trails (4.8+):** `Trail3D` accepts a `spatial` material, so rim/fresnel or gradient shaders can be applied directly to weapon trails (`references/animation.md` §6).

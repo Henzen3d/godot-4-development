@@ -66,14 +66,22 @@ extends Control
 func _ready() -> void:
     # Ensure first button receives initial focus when menu opens
     %StartButton.grab_focus()
+    setup_focus_neighbors()
 
 func setup_focus_neighbors() -> void:
-    # Explicit focus neighboring (if automatic order needs overriding)
-    %StartButton.focus_neighbor_bottom = %OptionsButton.get_path()
-    %OptionsButton.focus_neighbor_top = %StartButton.get_path()
-    %OptionsButton.focus_neighbor_bottom = %QuitButton.get_path()
-    %QuitButton.focus_neighbor_top = %OptionsButton.get_path()
+    # Explicit focus neighbors (only needed when automatic order is not what you want).
+    # The NodePath is relative to the control that owns the property; get_path_to()
+    # builds a robust relative path. It requires both nodes to be inside the SceneTree,
+    # so call it from _ready() or later (calling before add_child() errors).
+    %StartButton.focus_neighbor_bottom = %StartButton.get_path_to(%OptionsButton)
+    %OptionsButton.focus_neighbor_top = %OptionsButton.get_path_to(%StartButton)
+    %OptionsButton.focus_neighbor_bottom = %OptionsButton.get_path_to(%QuitButton)
+    %QuitButton.focus_neighbor_top = %QuitButton.get_path_to(%OptionsButton)
 ```
+
+> **Godot 4.8 focus strategy:** projects newly created in 4.8 default `gui/common/auto_focus_strategy` to the new **Balloon** strategy, which resolves focus neighbors by on-screen position for more consistent keyboard/gamepad navigation. If automatic focus order differs from what you expect, either set that project setting or assign explicit `focus_neighbor_*` paths as above.
+
+> **Focus conventions:** set `focus_mode = Control.FOCUS_ALL` on custom clickable controls (panels/labels need `FOCUS_NONE`), and restore focus to a sensible button when closing popups or returning from gameplay to a menu with `grab_focus()`.
 
 ---
 
@@ -123,6 +131,41 @@ Under `project.godot > display/window/stretch`:
 
 ---
 
-## 8. Built-in Control Sound Effects (Godot 4.8+)
+## 8. Theme Sound Items for UI (Godot 4.8+)
 
-Godot 4.8 adds built-in sound effect triggers directly on `Control` nodes (such as buttons and containers), reducing boilerplate `AudioStreamPlayer` wiring for hover/click UI feedback while still routing through the `UI` audio bus.
+Godot 4.8 adds **sound theme items**: controls automatically play them on common UI events, removing boilerplate `AudioStreamPlayer` wiring. Sounds are defined per theme type (like icons/styleboxes):
+
+| Control | Theme sound items (4.8) |
+|---|---|
+| `BaseButton` (`Button`, `CheckBox`, `CheckButton`, …) | `pressed_sound`, `hover_sound`, `focus_sound`, `pressed_disabled_sound` |
+| `LineEdit` | `text_changed_sound`, `text_submitted_sound`, `caret_moved_sound`, `caret_move_rejected_sound`, `text_change_rejected_sound`, `focus_sound` |
+| `Slider` | `drag_started_sound`, `drag_ended_sound`, `value_changed_sound`, `value_change_rejected_sound`, `focus_sound` |
+| `TabBar` / `TabContainer` | `pressed_sound`, `hover_sound`, `focus_sound`, `pressed_disabled_sound`, `drag_started_sound`, `drag_ended_sound` |
+| `PopupMenu` | `item_activated_sound`, `item_activated_disabled_sound`, `item_hovered_sound` |
+| `Tree` / `ItemList` | `item_selected_sound`, `item_hovered_sound`, `focus_sound` (+ `item_selected_disabled_sound` on `ItemList`) |
+| `SpinBox` | `pressed_sound`, `pressed_disabled_sound`, `focus_sound` |
+
+```gdscript
+# Per-node override (simplest; also available as "theme_override_sounds/..." in .tscn)
+const CLICK_SFX: AudioStream = preload("res://audio/ui_click.ogg")
+
+func _ready() -> void:
+    %StartButton.add_theme_sound_override("pressed_sound", CLICK_SFX)
+    %StartButton.add_theme_sound_override("hover_sound", CLICK_SFX)
+
+# Or define sounds once on a Theme resource shared by the whole UI:
+func setup_theme_sounds(theme: Theme, click: AudioStream) -> void:
+    theme.set_sound("Button", "pressed_sound", click)
+    theme.set_sound("Button", "hover_sound", click)
+```
+
+- **Routing:** theme sounds play on the `Master` bus by default. To give the player a separate UI volume slider, set **Project Settings → Audio → Buses → GUI Theme Bus** (`audio/buses/gui_theme_bus`) to a dedicated bus (e.g., `UI`).
+- Query them at runtime with `Theme.get_sound_list(type)` / `Control.get_theme_sound(name)`.
+
+---
+
+## 9. Godot 4.8 UI Quick Notes
+
+- **Resize font to fit:** `Label.resize_font_to_fit` and `RichTextLabel.resize_font_to_fit` (4.8+) shrink the font size automatically when text would overflow its rect — useful for localized strings and user-generated names. Check the companion minimum-font-size property in the Inspector to avoid unreadable text.
+- **`SpinBox.format`:** 4.8 adds the `format` property (printf-style, e.g. `"%.1f s"`) and deprecates `prefix`/`suffix`.
+- **Built-in fullscreen toggle:** new 4.8 projects ship the built-in `ui_toggle_fullscreen` action (Alt+Enter; Ctrl+Cmd+F on macOS). Disable it with `display/window/size/enable_toggle_fullscreen_shortcut` or rebind the action instead of writing a custom F11 handler.

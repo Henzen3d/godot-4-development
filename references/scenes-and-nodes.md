@@ -102,16 +102,24 @@ const BULLET_SCENE: PackedScene = preload("res://scenes/bullet.tscn")
 
 func shoot() -> void:
     var bullet_instance := BULLET_SCENE.instantiate() as Node2D
-    if not bullet_instance:
+    if bullet_instance == null:
         return
     
-    # Configure transform before adding to tree
+    # Add to the world first (never to the player if bullet must move independently).
+    # current_scene can be null during transitions, so fall back to the tree root.
+    var world: Node = get_tree().current_scene
+    if world == null:
+        world = get_tree().root
+    world.add_child(bullet_instance)
+    
+    # Set the GLOBAL transform only after parenting: global_position is computed
+    # from the parent's transform, so a value assigned before add_child() is
+    # reinterpreted by the new parent and lands in the wrong place.
     bullet_instance.global_position = %MuzzleMarker.global_position
     bullet_instance.rotation = global_rotation
-    
-    # Add to world (never to player if bullet must move independently)
-    get_tree().current_scene.add_child(bullet_instance)
 ```
+
+> **Pitfall (2D/3D and audio nodes):** setting `global_position` *before* `add_child()` to a parent that is not at the origin/identity transform produces a wrong final position. Add the child first, then assign `global_position`/`global_rotation`/`global_transform` (or use `top_level = true` / `reparent()` when the node must keep its exact transform).
 
 ---
 
@@ -122,23 +130,49 @@ func shoot() -> void:
 get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 ```
 
+`change_scene_to_file()` / `change_scene_to_packed()` are deferred: the new scene is attached at the end of the current frame. Errors loading the scene are returned (`Error`) by `change_scene_to_file()` — check the return value in menus and logs.
+
 ### Background Threaded Loading (Heavy Levels)
 ```gdscript
-var scene_path := "res://scenes/level_01.tscn"
+const LEVEL_SCENE_PATH := "res://scenes/level_01.tscn"
 
-func start_loading() -> void:
-    ResourceLoader.load_threaded_request(scene_path)
+var _loading: bool = false
+var _scene_path: String = ""
+
+func start_loading(scene_path: String = LEVEL_SCENE_PATH) -> void:
+    if _loading:
+        return
+    _scene_path = scene_path
+    _loading = true
+    var err := ResourceLoader.load_threaded_request(_scene_path)
+    if err != OK:
+        _loading = false
+        push_error("Failed to request scene load: %s" % error_string(err))
 
 func _process(_delta: float) -> void:
-    var progress: Array = []
-    var status := ResourceLoader.load_threaded_get_status(scene_path, progress)
+    if not _loading:
+        return
     
-    if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-        %LoadingBar.value = progress[0] * 100.0
-    elif status == ResourceLoader.THREAD_LOAD_LOADED:
-        var packed_scene := ResourceLoader.load_threaded_get(scene_path) as PackedScene
-        get_tree().change_scene_to_packed(packed_scene)
+    var progress: Array = []
+    var status := ResourceLoader.load_threaded_get_status(_scene_path, progress)
+    match status:
+        ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            if not progress.is_empty():
+                %LoadingBar.value = progress[0] * 100.0
+        ResourceLoader.THREAD_LOAD_LOADED:
+            # Flip the guard BEFORE switching so this branch runs only once
+            _loading = false
+            var packed_scene := ResourceLoader.load_threaded_get(_scene_path) as PackedScene
+            if packed_scene == null:
+                push_error("Loaded resource is not a PackedScene: %s" % _scene_path)
+                return
+            get_tree().change_scene_to_packed(packed_scene)
+        ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            _loading = false
+            push_error("Failed to load scene: %s (status %d)" % [_scene_path, status])
 ```
+
+> Without the `_loading` guard, `change_scene_to_packed()` would be called on every frame while the status stays `THREAD_LOAD_LOADED`; without the failure branches, a missing/corrupt scene leaves the loading screen hanging forever. Also check `progress.is_empty()` before reading `progress[0]`.
 
 ---
 

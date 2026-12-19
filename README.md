@@ -16,33 +16,45 @@ This repository provides structured guidelines, GDScript 2.0 idiom patterns, and
 
 - **Typed GDScript 2.0**: Static typing, annotations (`@export`, `@onready`, `@rpc`), Callables, and Lambdas.
 - **Node & Scene Architecture**: Composition over inheritance, lifecycle management, and "Call Down, Signal Up" design.
-- **2D/3D Physics**: Modern `CharacterBody2D` / `CharacterBody3D` controllers, raycasting, and collision layers.
-- **Modular UI & Containers**: Responsive layouts, anchor presets, themes, and controller/keyboard focus navigation.
-- **Animation & State Machines**: `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), and procedural `Tween` animations.
-- **Audio & Buses**: Sound buses, `AudioStreamRandomizer`, and audio pooling.
-- **Shaders**: 2D (`canvas_item`) and 3D (`spatial`) shaders, screen reading, and custom uniform effects.
+- **2D/3D Physics**: Modern `CharacterBody2D` / `CharacterBody3D` controllers, raycasting, and collision layers (Jolt Physics default on 4.6+).
+- **Modular UI & Containers**: Responsive layouts, anchor presets, themes, focus navigation, and 4.8 theme sound items.
+- **Animation & State Machines**: `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), `Tween` recipes, and 4.8 `Trail3D`.
+- **Audio & Buses**: Sound buses, `AudioStreamRandomizer`, native polyphony, and pooled one-shot SFX.
+- **Shaders**: 2D (`canvas_item`) and 3D (`spatial`) shaders, screen reading, instance uniforms, and production effects.
 - **High-Level Multiplayer**: RPC annotations, scene replication, multiplayer spawners/synchronizers, and HTTP APIs.
-- **Godot MCP Integration**: Ready for Model Context Protocol servers (`tugcantopaloglu/godot-mcp`, `IvanMurzak/Godot-MCP`).
+- **Godot MCP Integration**: Ready for Model Context Protocol servers (`tugcantopaloglu/godot-mcp` with 170 tools and a compact 2-tool mode, `IvanMurzak/Godot-MCP` RQL toolset + `godot-cli`).
+
+### 🧭 Version Coverage
+
+Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stable install) and include version-gated notes from 4.3 onward:
+
+- **4.3+** — `get_gravity()`, `TileMapLayer`, physics interpolation, `AudioStreamPlayer.max_polyphony`
+- **4.4+** — typed `Dictionary[K, V]`, `.uid` sidecars for scripts/shaders
+- **4.5+** — screen reader support (AccessKit, experimental), `abstract`/variadic GDScript, stencil buffer, visionOS export
+- **4.6+** — Jolt Physics default for new 3D projects, reworked 3D IK, modern editor theme & floatable docks, `load_steps` deprecated in text scenes
+- **4.7+** — native HDR output, 2D Scene Painter
+- **4.8** — `Trail3D`, UI theme sounds (`pressed_sound`, `hover_sound`, `focus_sound`, …), doc-comment admonitions, project-wide symbol renaming (experimental), texture mip streaming, Android SDK manager, built-in fullscreen toggle, `.NET 10+` requirement
 
 ---
 
 ## 📂 Repository Structure
 
 ```
-├── SKILL.md                 # Main router and operational manual for AI agents
-├── MANIFEST.md              # Bundle manifest and MCP compatibility specification
-├── LICENSE                  # MIT License
-└── references/              # Detailed on-demand topic guides
-    ├── gdscript-4.x.md      # GDScript 2.0 best practices and modern syntax
-    ├── scenes-and-nodes.md  # SceneTree, node hierarchy, and event buses
-    ├── tscn-and-project-files.md # Safe .tscn, .uid, and project.godot editing
-    ├── physics-2d-3d.md     # 2D & 3D character movement and physics
-    ├── ui.md                # Responsive UI, controls, and focus handling
-    ├── animation.md         # AnimationTree, state machines, and tweens
-    ├── audio.md             # Sound effects, buses, and randomizers
-    ├── shaders.md           # Visual shaders and GLSL in Godot 4
-    ├── networking.md        # High-level multiplayer, RPCs, and networking
-    └── godot-mcp-tools.md   # MCP tools discovery and autonomous operations
+├── SKILL.md                     # Main router and operational manual for AI agents
+├── MANIFEST.md                  # Bundle manifest, MCP compatibility, and changelog
+├── README.md                    # Repository overview and setup instructions
+├── LICENSE                      # MIT License
+└── references/                  # Detailed on-demand topic guides
+    ├── gdscript-4.x.md          # GDScript 2.0 best practices and modern syntax
+    ├── scenes-and-nodes.md      # SceneTree, node hierarchy, spawning, and event buses
+    ├── tscn-and-project-files.md # Safe .tscn, .tres, .uid, and project.godot editing
+    ├── physics-2d-3d.md         # 2D & 3D character movement, hitboxes, and physics
+    ├── ui.md                    # Responsive UI, controls, themes, focus, and UI sounds
+    ├── animation.md             # AnimationTree, state machines, tweens, and Trail3D
+    ├── audio.md                 # Sound effects, buses, randomizers, and music crossfades
+    ├── shaders.md               # Shader uniforms, screen textures, and 2D/3D effects
+    ├── networking.md            # High-level multiplayer, RPCs, and HTTP
+    └── godot-mcp-tools.md       # MCP ecosystem, tool discovery, and autonomous operations
 ```
 
 ---
@@ -58,23 +70,41 @@ You can use this skill immediately with **Antigravity IDE, Claude Code, Cursor, 
 
 To grant your AI agent **hands-on editor automation and runtime inspection superpowers**, you can connect an external Godot MCP server:
 
-### Option A: `tugcantopaloglu/godot-mcp` (Node / Headless & Bridge)
-Add to your `mcp_config.json` or client settings:
+### Option A: `tugcantopaloglu/godot-mcp` (Node.js — headless tooling, diagnostics & runtime bridge)
+Requires Node.js and Godot 4.4+. Add to your `mcp_config.json` or client settings:
 ```json
 {
   "mcpServers": {
     "godot": {
       "command": "npx",
-      "args": ["-y", "@tugcantopaloglu/godot-mcp@latest"]
+      "args": ["--yes", "@tugcantopaloglu/godot-mcp@latest"],
+      "env": {
+        "GODOT_PATH": "/path/to/godot"
+      }
     }
   }
 }
 ```
 
-### Option B: `IvanMurzak/Godot-MCP` (Godot Asset Library #5245)
-1. In the Godot 4 editor, open the **AssetLib** tab and search for **Godot-MCP**.
-2. Download and enable the plugin in `Project Settings > Plugins`.
-3. Configure your agent to connect to the exposed local MCP port.
+- **Small-context clients:** add `"GODOT_MCP_TOOL_MODE": "compact"` to `env` to advertise just two tools (`godot_catalog` and `godot_call`, ~170 tokens) instead of the full 170-tool list (~25,000 tokens). Every operation stays available.
+- **Restrict project roots:** add `"GODOT_MCP_ALLOWED_DIRS": "D:/Projects"` (separate multiple roots with `;` or `,` on Windows, `:` or `,` elsewhere).
+- **Windows:** if your client cannot spawn `npx`, use `"command": "cmd.exe"` with `"args": ["/d", "/c", "npx", "--yes", "@tugcantopaloglu/godot-mcp@latest"]`.
+- `run_project` temporarily installs the runtime bridge on a per-run loopback port; TCP `127.0.0.1:9090` is only used when you register `McpInteractionServer` manually as an autoload.
+
+### Option B: `IvanMurzak/Godot-MCP` (C# editor addon + `godot-cli`, Asset Library #5245)
+Requires the **.NET** build of the Godot 4.3+ editor, the .NET SDK, and Node.js 22.14+ for the optional CLI. GDScript projects work too — the project just needs a one-time C# solution that the addon compiles into.
+
+```bash
+npm install -g godot-cli
+godot-cli install-plugin ./MyGodotProject           # adds the addon, NuGet references, and enables it
+godot-cli login                                     # cloud mode (ai-game.dev relay)
+godot-cli setup-mcp claude-code ./MyGodotProject    # writes the agent's MCP config
+godot-cli open ./MyGodotProject
+```
+
+For a fully local setup, skip `login` and use the CLI's `--mode Custom` flow (`godot-cli open <project> --mode Custom`, then `godot-cli setup-mcp <agent> <project> --url http://localhost:<port>`).
+
+The addon opens no port: it connects out to the hosted `ai-game.dev` relay (default) or to a local GameDev-MCP-Server, and exposes RQL-based tools (`rql-query`, `rql-mutate`, `rql-schema`, `script-*`, `screenshot-*`, `game-run`). You can also install **Godot-MCP** from the editor's **AssetLib** tab; in that case add the NuGet references listed in its install docs before building.
 
 > [!NOTE]
 > The skill is designed to work **both with or without** an MCP server. If no MCP server is present, the agent automatically falls back to surgical file editing and CLI commands.
