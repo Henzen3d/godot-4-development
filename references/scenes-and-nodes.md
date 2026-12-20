@@ -102,16 +102,24 @@ const BULLET_SCENE: PackedScene = preload("res://scenes/bullet.tscn")
 
 func shoot() -> void:
     var bullet_instance := BULLET_SCENE.instantiate() as Node2D
-    if not bullet_instance:
+    if bullet_instance == null:
         return
     
-    # Configure transform before adding to tree
+    # Add to the world first (never to the player if bullet must move independently).
+    # current_scene can be null during transitions, so fall back to the tree root.
+    var world: Node = get_tree().current_scene
+    if world == null:
+        world = get_tree().root
+    world.add_child(bullet_instance)
+    
+    # Set the GLOBAL transform only after parenting: global_position is computed
+    # from the parent's transform, so a value assigned before add_child() is
+    # reinterpreted by the new parent and lands in the wrong place.
     bullet_instance.global_position = %MuzzleMarker.global_position
     bullet_instance.rotation = global_rotation
-    
-    # Add to world (never to player if bullet must move independently)
-    get_tree().current_scene.add_child(bullet_instance)
 ```
+
+> **Pitfall (2D/3D and audio nodes):** setting `global_position` *before* `add_child()` to a parent that is not at the origin/identity transform produces a wrong final position. Add the child first, then assign `global_position`/`global_rotation`/`global_transform` (or use `top_level = true` / `reparent()` when the node must keep its exact transform).
 
 ---
 
@@ -122,23 +130,49 @@ func shoot() -> void:
 get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 ```
 
+`change_scene_to_file()` / `change_scene_to_packed()` are deferred: the new scene is attached at the end of the current frame. Errors loading the scene are returned (`Error`) by `change_scene_to_file()` — check the return value in menus and logs.
+
 ### Background Threaded Loading (Heavy Levels)
 ```gdscript
-var scene_path := "res://scenes/level_01.tscn"
+const LEVEL_SCENE_PATH := "res://scenes/level_01.tscn"
 
-func start_loading() -> void:
-    ResourceLoader.load_threaded_request(scene_path)
+var _loading: bool = false
+var _scene_path: String = ""
+
+func start_loading(scene_path: String = LEVEL_SCENE_PATH) -> void:
+    if _loading:
+        return
+    _scene_path = scene_path
+    _loading = true
+    var err := ResourceLoader.load_threaded_request(_scene_path)
+    if err != OK:
+        _loading = false
+        push_error("Failed to request scene load: %s" % error_string(err))
 
 func _process(_delta: float) -> void:
-    var progress: Array = []
-    var status := ResourceLoader.load_threaded_get_status(scene_path, progress)
+    if not _loading:
+        return
     
-    if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-        %LoadingBar.value = progress[0] * 100.0
-    elif status == ResourceLoader.THREAD_LOAD_LOADED:
-        var packed_scene := ResourceLoader.load_threaded_get(scene_path) as PackedScene
-        get_tree().change_scene_to_packed(packed_scene)
+    var progress: Array = []
+    var status := ResourceLoader.load_threaded_get_status(_scene_path, progress)
+    match status:
+        ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            if not progress.is_empty():
+                %LoadingBar.value = progress[0] * 100.0
+        ResourceLoader.THREAD_LOAD_LOADED:
+            # Flip the guard BEFORE switching so this branch runs only once
+            _loading = false
+            var packed_scene := ResourceLoader.load_threaded_get(_scene_path) as PackedScene
+            if packed_scene == null:
+                push_error("Loaded resource is not a PackedScene: %s" % _scene_path)
+                return
+            get_tree().change_scene_to_packed(packed_scene)
+        ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            _loading = false
+            push_error("Failed to load scene: %s (status %d)" % [_scene_path, status])
 ```
+
+> Without the `_loading` guard, `change_scene_to_packed()` would be called on every frame while the status stays `THREAD_LOAD_LOADED`; without the failure branches, a missing/corrupt scene leaves the loading screen hanging forever. Also check `progress.is_empty()` before reading `progress[0]`.
 
 ---
 
@@ -156,3 +190,65 @@ Use groups for logical categorization:
   # Call method on all nodes in a group
   get_tree().call_group("enemies", "alert_target", player_position)
   ```
+
+---
+
+## 8. Safe Pause Handling (`get_tree().paused`)
+
+Setting `get_tree().paused = true` freezes every node whose `process_mode` is `PROCESS_MODE_PAUSABLE` (the default via `INHERIT`). If your Pause Menu is pausable too, the player gets locked out and cannot unpause.
+
+- Set the **Pause Menu** node (and any pause-controller node) to **`process_mode = Node.PROCESS_MODE_ALWAYS`** (or `PROCESS_MODE_WHEN_PAUSED`).
+- Leave gameplay nodes (player, enemies, spawners, `Camera2D` shake) on `PROCESS_MODE_PAUSABLE` / `PROCESS_MODE_INHERIT` so they freeze cleanly.
+- If you create a `Tween` while the game is paused (e.g., menu fade-in), call `tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)` so it keeps animating.
+
+```gdscript
+# PauseMenu.gd (set process_mode = PROCESS_MODE_ALWAYS in Inspector or _ready)
+extends CanvasLayer
+
+func _ready() -> void:
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    visible = false
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event.is_action_pressed("ui_cancel"):
+        toggle_pause()
+
+func toggle_pause() -> void:
+    var should_pause := not get_tree().paused
+    get_tree().paused = should_pause
+    visible = should_pause
+```
+
+---
+
+## 9. `Camera2D` Setup & Screen Shake
+
+Use `Camera2D.offset` (not `position`) for screen shake so you never fight camera tracking or smoothing:
+
+```gdscript
+# GameCamera2D.gd (attached to a Camera2D node)
+extends Camera2D
+
+@export var decay_rate: float = 5.0
+var _shake_strength: float = 0.0
+var _rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+    _rng.randomize()
+
+func add_shake(strength: float) -> void:
+    _shake_strength = maxf(_shake_strength, strength)
+
+func _process(delta: float) -> void:
+    if _shake_strength > 0.01:
+        offset = Vector2(
+            _rng.randf_range(-_shake_strength, _shake_strength),
+            _rng.randf_range(-_shake_strength, _shake_strength)
+        )
+        _shake_strength = lerpf(_shake_strength, 0.0, decay_rate * delta)
+    elif offset != Vector2.ZERO:
+        _shake_strength = 0.0
+        offset = Vector2.ZERO
+```
+
+> Always shake `offset`, leave `position_smoothing_enabled = true` for smooth player follow, and keep `process_mode` pausable so shaking freezes cleanly when the game pauses.

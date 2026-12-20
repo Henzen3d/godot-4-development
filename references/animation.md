@@ -42,6 +42,12 @@ extends CharacterBody2D
 @onready var animation_tree: AnimationTree = %AnimationTree
 @onready var state_machine: AnimationNodeStateMachinePlayback = animation_tree.get("parameters/playback")
 
+func _ready() -> void:
+    # `active` defaults to true in Godot 4, but set it explicitly if the tree was disabled
+    animation_tree.active = true
+    # Optional: run animation updates on physics ticks to match CharacterBody2D movement
+    animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+
 func update_animation_state(input_direction: Vector2) -> void:
     # Update BlendSpace2D coordinates (for 4-way or 8-way directional animations)
     if input_direction != Vector2.ZERO:
@@ -59,6 +65,8 @@ func update_animation_state(input_direction: Vector2) -> void:
     else:
         state_machine.travel("Idle")
 ```
+
+> `get("parameters/playback")` returns a `Variant`: annotate the typed variable (as above) instead of using `:=`, which fails under Godot 4.8's default `inference_on_variant` error. `travel()` to the state that is already active is a no-op, so it is safe to call every frame.
 
 ---
 
@@ -98,18 +106,40 @@ func show_game_over_panel(panel: Control) -> void:
 ```gdscript
 func play_hit_flash(sprite: CanvasItem) -> void:
     var tween := create_tween()
-    tween.tween_property(sprite, "modulate", Color(2.0, 2.0, 2.0, 1.0), 0.05) # Overbright glow
+    # Overbright modulate requires Project Settings > Rendering > Viewport > HDR 2D
+    # (rendering/viewport/hdr_2d = true); otherwise values above 1.0 are clamped.
+    tween.tween_property(sprite, "modulate", Color(2.0, 2.0, 2.0, 1.0), 0.05)
     tween.tween_property(sprite, "modulate", Color.WHITE, 0.1)
 ```
+
+> For a hit flash that works without HDR 2D (and on shared materials), use the shader recipe in `references/shaders.md`.
 
 ---
 
 ## 5. Optimization & Synchronization Tips
 
-- **Animation Process Mode:** For physics-dependent animations, set `AnimationPlayer.playback_process_mode` to `PHYSICS` to prevent jitter.
-- **`animation_finished` Signal:** Prefer awaiting the signal over manual timers to detect animation completion:
+- **Animation Process Mode:** `callback_mode_process` defaults to `ANIMATION_CALLBACK_MODE_PROCESS_IDLE`. For physics-driven characters (`CharacterBody2D/3D` moved in `_physics_process`), set it to `AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS` on the `AnimationPlayer`/`AnimationTree` to prevent jitter (this replaced `playback_process_mode` from 4.0–4.1).
+- **`animation_finished` Signal:** Prefer awaiting the signal over manual timers to detect animation completion, and verify which animation finished:
   ```gdscript
   animation_player.play("attack")
-  await animation_player.animation_finished
-  can_act = true
+  var finished_anim: StringName = await animation_player.animation_finished
+  if finished_anim == &"attack":
+      can_act = true
   ```
+  `AnimationMixer.animation_finished(anim_name)` is not emitted for looping animations (they emit `animation_looped`), and `AnimatedSprite2D.animation_finished` has no arguments — check `animated_sprite.animation` after awaiting.
+
+---
+
+## 6. Godot 4.6–4.8 3D Animation & VFX Additions
+
+- **`Trail3D` (Godot 4.8+):** Built-in 3D trail renderer for sword slashes, projectiles, rockets, and magic effects. Key properties (verified against 4.8): `emitting`, `lifetime` (0.2 s default), `width` (0.3), `color`, `gradient`, `limit_mode` (`LIMIT_MODE_LIFETIME`, `LIMIT_MODE_MAX_LENGTH`, `LIMIT_MODE_MAX`), `mesh_alignment`, `material_mode`, `tiling_mode`/`tiling_multiplier`, `pin_uv`, `min_section_length`. Works with custom `spatial` shaders without third-party plugins.
+  ```gdscript
+  @onready var sword_trail: Trail3D = %SwordTrail
+  
+  func _on_swing_started() -> void:
+      sword_trail.emitting = true
+  
+  func _on_swing_finished() -> void:
+      sword_trail.emitting = false # existing sections fade out over `lifetime`
+  ```
+- **Reworked Inverse Kinematics (Godot 4.6+):** Modular IK solver/constraint framework as `SkeletonModifier3D` nodes — `ChainIK3D`, `TwoBoneIK3D`, `FABRIK3D`, `CCDIK3D`, `JacobianIK3D`, `SplineIK3D` — for 3D foot placement, aiming, and procedural limb adjustments.

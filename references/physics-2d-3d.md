@@ -55,17 +55,26 @@ extends CharacterBody2D
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.1
 
-var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
+@export_group("Slopes & Snapping")
+@export var snap_length: float = 8.0
+@export_range(1.0, 89.0) var max_slope_angle_deg: float = 46.0
+
 var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
 
+func _ready() -> void:
+    # Configure floor behaviour once (not every physics frame)
+    floor_snap_length = snap_length
+    floor_max_angle = deg_to_rad(max_slope_angle_deg)
+    floor_stop_on_slope = true
+
 func _physics_process(delta: float) -> void:
-    # 1. Update timers
+    # 1. Update timers (get_gravity() is built-in since Godot 4.3+ and respects Area2D gravity)
     if is_on_floor():
         coyote_timer = coyote_time
     else:
         coyote_timer = maxf(0.0, coyote_timer - delta)
-        velocity.y += gravity * delta
+        velocity += get_gravity() * delta
     
     if Input.is_action_just_pressed("jump"):
         jump_buffer_timer = jump_buffer_time
@@ -89,14 +98,11 @@ func _physics_process(delta: float) -> void:
     else:
         velocity.x = move_toward(velocity.x, 0.0, friction * delta)
     
-    # 4. Slopes & Snapping
-    floor_snap_length = 8.0 if is_on_floor() else 0.0
-    floor_stop_on_slope = true
-    floor_max_angle = deg_to_rad(46.0)
-    
-    # 5. Physics execution
+    # 4. Physics execution (floor snapping/slope settings are set once in _ready())
     move_and_slide()
 ```
+
+> **Snapping note:** keep `floor_snap_length > 0` while grounded so the body sticks to slopes and stairs when walking downhill; zeroing it every airborne frame is unnecessary and can cause the character to lose the floor on small bumps. Tune it as an inspector property instead.
 
 ---
 
@@ -125,17 +131,38 @@ func cast_vision_ray(from_pos: Vector2, target_pos: Vector2) -> Dictionary:
 
 ## 5. Areas, Hitboxes & Safe Deferral
 
-When disabling collision shapes during physics callbacks, always use `set_deferred`:
+When disabling collision shapes during physics callbacks, always use `set_deferred`. Also remember that `Area2D` has no `damage` property — hitbox scripts add it, so read it dynamically (or use a shared `class_name Hitbox extends Area2D`):
 
 ```gdscript
+@export var invulnerability_time: float = 1.0
+@onready var hurtbox_shape: CollisionShape2D = %CollisionShape2D
+var _invulnerable: bool = false
+
 func _on_hurtbox_area_entered(hitbox: Area2D) -> void:
-    if hitbox.is_in_group("enemy_attack"):
-        take_damage(hitbox.damage)
-        # Safely disable collision during physics step
-        %CollisionShape2D.set_deferred("disabled", true)
-        await get_tree().create_timer(1.0).timeout
-        %CollisionShape2D.set_deferred("disabled", false)
+    if _invulnerable or not hitbox.is_in_group("enemy_attack"):
+        return
+    
+    # hitbox.damage is not part of Area2D's API: read it dynamically and validate
+    var raw_damage: Variant = hitbox.get("damage")
+    if not (raw_damage is int or raw_damage is float):
+        push_warning("Hitbox %s has no numeric 'damage' property" % hitbox.name)
+        return
+    
+    _invulnerable = true
+    take_damage(int(raw_damage))
+    
+    # Safely disable collision during physics step
+    hurtbox_shape.set_deferred("disabled", true)
+    await get_tree().create_timer(invulnerability_time).timeout
+    
+    # The attacker may have been freed, or this node removed, while awaiting
+    if not is_inside_tree() or not is_instance_valid(hurtbox_shape):
+        return
+    _invulnerable = false
+    hurtbox_shape.set_deferred("disabled", false)
 ```
+
+> **Pitfall:** `hitbox.damage` on a variable statically typed as `Area2D` is not validated by the compiler (it is an unsafe dynamic lookup) and raises *"Invalid access to property or key 'damage' on a base object of type 'Area2D'"* at runtime if the hitbox has no such property. Always guard `await` resumptions that touch nodes, which may have been freed during the wait.
 
 ---
 
@@ -161,3 +188,67 @@ func _physics_process(_delta: float) -> void:
     velocity = move_dir * movement_speed
     move_and_slide()
 ```
+
+---
+
+## 7. Top-Down 2D Movement Controller
+
+For Zelda-like RPGs, shooters, or arena games where gravity is not used:
+
+```gdscript
+class_name TopDownController
+extends CharacterBody2D
+
+@export var max_speed: float = 220.0
+@export var acceleration: float = 1600.0
+@export var friction: float = 1800.0
+
+func _physics_process(delta: float) -> void:
+	# Input.get_vector normalizes diagonals automatically
+	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input_dir != Vector2.ZERO:
+		velocity = velocity.move_toward(input_dir * max_speed, acceleration * delta)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+	move_and_slide()
+```
+
+---
+
+## 8. Basic 3D Movement Controller (`CharacterBody3D`)
+
+```gdscript
+class_name PlayerController3D
+extends CharacterBody3D
+
+@export var speed: float = 5.0
+@export var deceleration: float = 12.0 # m/s² when there is no input
+@export var jump_velocity: float = 4.5
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = jump_velocity
+
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
+	if direction != Vector3.ZERO:
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+	else:
+		# delta keeps deceleration independent of frame rate
+		velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
+		velocity.z = move_toward(velocity.z, 0.0, deceleration * delta)
+
+	move_and_slide()
+```
+
+---
+
+## 9. 3D Physics Engine Note (Godot 4.6+ Jolt Default)
+
+- Starting in **Godot 4.6**, **Jolt Physics** is the default 3D physics engine for new projects (replacing `GodotPhysics3D`), providing improved stability and performance. The project setting is `physics/3d/physics_engine` (`DEFAULT`, which resolves to Jolt in new projects).
+- Projects upgraded from earlier versions keep `GodotPhysics3D` unless the setting is changed; inspect `physics/3d/physics_engine` in `project.godot` before assuming engine-specific behavior.
+- Standard `CharacterBody3D` and `RigidBody3D` scripts remain API-compatible across both engines.

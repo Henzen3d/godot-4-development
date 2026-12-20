@@ -1,0 +1,27 @@
+{
+  "name": "godot-4-8-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency Model Context Protocol (MCP) server, GDScript EditorPlugin, and Runtime Bridge for AI-assisted Godot Engine 4.8 (standard) game development.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "godot-mcp": "./src/server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node ./src/server.mjs",
+    "start:compact": "node -e \"process.env.GODOT_MCP_TOOL_MODE='compact'; import('./src/server.mjs')\"",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [
+    "godot",
+    "godot-4-8",
+    "mcp",
+    "model-context-protocol",
+    "ai",
+    "gamedev",
+    "gdscript"
+  ]
+}

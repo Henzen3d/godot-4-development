@@ -1,7 +1,8 @@
 ---
 name: godot-4-development
 description: Operational specialist for Godot Engine 4.x for AI coding agents and developers. Use for creating, editing, debugging, testing, running, inspecting, and iterating Godot 4.x projects, including typed GDScript 2.0, scenes, Nodes, Resources, InputMap, signals, 2D/3D physics, responsive UI, animation, audio, shaders, networking, export, and MCP automation. Prioritize inspecting the actual project, using active MCP tools, and verifiable validation before declaring success.
-compatibility: AI Agents (Antigravity, Claude Code, Cursor, Hermes) + Godot 4.x + Compatible Godot MCP (tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP or equivalent).
+compatibility: AI Agents (Antigravity, Claude Code, Cursor, Hermes) + Godot 4.x + Bundled godot-mcp/ (or tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP).
+license: MIT
 ---
 
 # Godot 4.x Development
@@ -18,7 +19,7 @@ Treat the engine as a coherent system of **Nodes + Scenes + SceneTree + Signals 
 
 ## Golden Rules
 
-1. **Discover the Real Version**: Identify the exact Godot version (4.0, 4.2, 4.3, 4.4+) before depending on version-specific APIs (e.g., 2D/3D physics interpolation in 4.3+, typed dictionaries, etc.).
+1. **Discover the Real Version**: Identify the exact Godot version (4.0–4.8) before depending on version-specific APIs (e.g., `get_gravity()` and physics interpolation in 4.3+, typed dictionaries and `.uid` files in 4.4+).
 2. **Inspect Before Editing**: Read existing scene files (`.tscn`), scripts (`.gd`), resources (`.tres`), and `project.godot` before proposing changes.
 3. **Zero Hallucination**: Never invent classes, methods, properties, signals, nodes, or MCP tools that do not exist in the current version.
 4. **No Legacy Code**: Do not mix Godot 3.x patterns with 4.x (avoid `yield`, `KinematicBody`, string-based signal connections, `onready` without `@`, etc.).
@@ -32,6 +33,22 @@ Treat the engine as a coherent system of **Nodes + Scenes + SceneTree + Signals 
     - **File Changed** (code written to disk);
     - **Statically Validated** (free of syntax and typing errors);
     - **Runtime Validated** (executed, input simulated, and behavior observed).
+12. **Text-File Discipline**: Edit `.tscn`, `.tres`, and `project.godot` surgically, preserving resource IDs, UIDs, and unrelated sections (see `references/tscn-and-project-files.md`).
+
+---
+
+## Version Highlights (Godot 4.3 – 4.8)
+
+| Version | Key Additions & Breaking Notes |
+|---|---|
+| **4.3+** | `get_gravity()` on physics bodies; `TileMapLayer` replaces deprecated `TileMap`; 2D/3D physics interpolation; `AudioStreamPlayer.max_polyphony`. |
+| **4.4+** | Sidecar `.uid` files for scripts/shaders; typed `Array[T]` and `Dictionary[K, V]` syntax. |
+| **4.5+** | Screen reader support (AccessKit, experimental) for `Control`/`Node`; GDScript `abstract` classes/methods and variadic arguments (`...args`); stencil buffer; shader baker; script backtracing; visionOS export; WebAssembly SIMD. |
+| **4.6+** | **Jolt Physics** as default 3D physics engine for new projects; reworked modular 3D IK (`SkeletonModifier3D` family: `ChainIK3D`, `TwoBoneIK3D`, `FABRIK3D`, …); modern editor theme & floatable docks; `load_steps` deprecated in text scenes. |
+| **4.7+** | Native HDR output across desktop/mobile/XR; 2D Scene Painter tool introduced (improved in 4.8). |
+| **4.8** | Built-in `Trail3D` VFX node; UI **theme sound items** (`pressed_sound`, `hover_sound`, `focus_sound`, … on buttons, sliders, tabs, text fields, etc.); GDScript doc comment admonitions (`[note]`, `[warning]`, `[tip]`, `[important]`); experimental project-wide Symbol Renaming (`GH-117949`); Main Screens as Docks; texture mip-level streaming; Android SDK manager; `Label`/`RichTextLabel` `resize_font_to_fit`; `SpinBox.format` (`prefix`/`suffix` deprecated); built-in `ui_toggle_fullscreen` (Alt+Enter); scripting-exposed fuzzy search API; sturdier Web sample audio & Web Editor Debugger. **Breaking:** `.NET` builds require **.NET 10+**; LSP `GDScriptTextDocument` removed `codeLens`, `colorPresentation`, `foldingRange`; GDScript disallows extending own inner classes; `inference_on_variant` (`:=` from a `Variant`) is an error by default. **New projects:** `Balloon` auto-focus strategy (`gui/common/auto_focus_strategy`), joypad ignored on unfocused windows, gyro auto-calibration. |
+
+> Official upgrade checklists: [Upgrading to Godot 4.8](https://docs.godotengine.org/en/4.8/tutorials/migrating/upgrading_to_godot_4.8.html) (the docs also publish equivalent pages for 4.5–4.7).
 
 ---
 
@@ -42,14 +59,15 @@ This `SKILL.md` acts as the central router. Load the corresponding reference fil
 | Document | Operational Focus |
 |---|---|
 | `references/gdscript-4.x.md` | GDScript 2.0, static typing, annotations (`@export`, `@onready`), Callables, lambdas, and Custom Resources. |
-| `references/scenes-and-nodes.md` | SceneTree architecture, node lifecycle, unique scene nodes (`%Node`), Signal Bus, and scene loading. |
+| `references/scenes-and-nodes.md` | SceneTree architecture, node lifecycle, unique scene nodes (`%Node`), Signal Bus, spawning, and threaded scene loading. |
+| `references/tscn-and-project-files.md` | Safe text editing for `.tscn`, `.tres`, `.uid` files, `project.godot`, `InputMap`, and standard folder layout. |
 | `references/physics-2d-3d.md` | `CharacterBody2D/3D`, `move_and_slide()`, collisions (layers/masks), raycasts, slopes, coyote time, and Navigation. |
-| `references/ui.md` | `Control`, Containers, Anchor Presets, Size Flags, themes (`StyleBoxFlat`), accessibility, and focus navigation. |
-| `references/animation.md` | `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, and `Tween` recipes. |
-| `references/audio.md` | `AudioStreamPlayer`, buses, effects, `AudioStreamRandomizer`, pooling, and audio transitions. |
-| `references/shaders.md` | CanvasItem (2D) and Spatial (3D), uniforms, screen textures, damage flash, outlines, and dissolve effects. |
+| `references/ui.md` | `Control`, Containers, Anchor Presets, Size Flags, themes (`StyleBoxFlat`), accessibility, focus navigation, and 4.8 theme sound items. |
+| `references/animation.md` | `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, `Tween` recipes, `Trail3D`, and 4.6+ IK. |
+| `references/audio.md` | `AudioStreamPlayer`, buses, effects, `AudioStreamRandomizer`, polyphony, pooling, transitions, and 4.8 UI/Web audio notes. |
+| `references/shaders.md` | CanvasItem (2D) and Spatial (3D), uniforms, instance uniforms, screen textures, damage flash, outlines, dissolve, and fresnel. |
 | `references/networking.md` | `MultiplayerSynchronizer`, `MultiplayerSpawner`, `@rpc`, network authority, and `HTTPRequest`. |
-| `references/godot-mcp-tools.md` | MCP operational manual: dynamic discovery, headless vs runtime bridge, safety, and playtesting. |
+| `references/godot-mcp-tools.md` | MCP operational manual: ecosystem/versions, dynamic discovery, headless vs runtime bridge, safety, and playtesting. |
 
 ---
 
@@ -98,11 +116,15 @@ flowchart TD
 
 ## MCP Integration & Safety
 
-The Godot MCP ecosystem has multiple active implementations (e.g., `tugcantopaloglu/godot-mcp` with 157 tools and `IvanMurzak/Godot-MCP` with 42 tools).
+The Godot MCP ecosystem has multiple active implementations with different architectures:
+
+- **Bundled `godot-mcp/`** (zero-dependency Node.js 20+ + pure GDScript 2.0 addon for **Godot 4.8 standard**, no `.NET` required): 65 operations across project/`InputMap`/autoloads, UID-preserving rename, `gdscript_lsp`, `gdscript_rename_symbol`, `lookup_godot_api`, `capture_movie`, `.tscn`/`.tres`/signals (without deprecated `load_steps`), physics/audio/shader/UI theme (4.8 sounds)/animation helpers, typed GDScript 2.0 scaffolding, headless validation/diagnostics/tests/export, an undoable **EditorPlugin** (`127.0.0.1:6550`), and a **Runtime Bridge** (`127.0.0.1:9090`). Supports `GODOT_MCP_TOOL_MODE=compact` (`godot_catalog` + `godot_call`), `GODOT_PATH`, and `GODOT_MCP_ALLOWED_DIRS`. Install the addon into a project with `bridge_install` (see `godot-mcp/README.md`).
+- **`tugcantopaloglu/godot-mcp`** (Node, fork of `Coding-Solo/godot-mcp`, requires Godot 4.4+): 170 tools spanning project, scene, node, script, resource, UI, audio, physics, input injection, and runtime bridge operations. Recent additions include `validate_script(s)`, `get_project_diagnostics`, `gdscript_lsp`, `lookup_godot_api`, `run_project_tests` (GUT/gdUnit4), `capture_movie`, CI pipeline management, and undoable edits in the open editor (`editor_bridge`, `editor_edit`). Set `GODOT_MCP_TOOL_MODE=compact` to expose only 2 tools (`godot_catalog`, `godot_call`, ~170 tokens instead of ~25k); `GODOT_PATH` and `GODOT_MCP_ALLOWED_DIRS` configure the binary and allowed roots. On Windows, if the client cannot spawn `npx`, use `cmd.exe` with `["/d", "/c", "npx", "--yes", "@tugcantopaloglu/godot-mcp@latest"]`.
+- **`IvanMurzak/Godot-MCP`** (AssetLib #5245, Apache-2.0, C# addon + `godot-cli`): RQL-based tools (`rql-query`, `rql-mutate`, `rql-schema`, `script-*`, `screenshot-*`, `game-run`). Requires the **.NET** editor of Godot 4.3+ and the .NET SDK (project needs a C# solution, even for GDScript-only games). The addon connects out to ai-game.dev (cloud) or a local GameDev-MCP-Server and opens no port itself.
 
 - **Dynamic Discovery**: Always query the tool schema of the active session before invoking commands.
-- **Security Mitigation**: Ensure file paths remain within the project directory and use atomic operations.
-- **Runtime Bridge**: If runtime commands (`game_eval`, live inspection) fail, verify that the game is running and the local port (`127.0.0.1:9090` or corresponding WebSocket) is open.
+- **Security Mitigation**: Ensure file paths remain within the project directory (see `GODOT_MCP_ALLOWED_DIRS`) and use atomic operations.
+- **Runtime Bridge**: `run_project` temporarily installs the bridge on a per-run loopback port. `127.0.0.1:9090` applies only when `McpInteractionServer` is manually registered as an autoload. If runtime commands (`game_eval`, live inspection) fail, verify the game is running and that the bridge connected.
 
 ---
 
@@ -110,7 +132,7 @@ The Godot MCP ecosystem has multiple active implementations (e.g., `tugcantopalo
 
 Treat game development as a complete, polished, and iterative loop:
 
-$$\text{Game Loop} \rightarrow \text{Player (Movement/Physics)} \rightarrow \text{World/Obstacles} \rightarrow \text{Interaction} \rightarrow \text{UI/HUD} \rightarrow \text{Audio/Feedback} \rightarrow \text{Save/Progression}$$
+`Game Loop → Player (Movement/Physics) → World/Obstacles → Interaction → UI/HUD → Audio/Feedback → Save/Progression`
 
 Whenever implementing a new feature, validate:
 1. **Where does it live in the SceneTree?** (Dedicated node with single responsibility).

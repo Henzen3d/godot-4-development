@@ -1,0 +1,113 @@
+@tool
+class_name McpJsonRpcPeer
+extends RefCounted
+
+## Shared NDJSON JSON-RPC 2.0 helpers and Variant <-> JSON codecs for Godot 4.8.
+
+
+static func decode_variant(value: Variant) -> Variant:
+	if value is Dictionary:
+		var d: Dictionary = value
+		var type_tag: Variant = d.get("_type", "")
+		if type_tag is String:
+			match type_tag:
+				"Vector2":
+					return Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
+				"Vector2i":
+					return Vector2i(int(d.get("x", 0)), int(d.get("y", 0)))
+				"Vector3":
+					return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+				"Vector3i":
+					return Vector3i(int(d.get("x", 0)), int(d.get("y", 0)), int(d.get("z", 0)))
+				"Color":
+					return Color(float(d.get("r", 1.0)), float(d.get("g", 1.0)), float(d.get("b", 1.0)), float(d.get("a", 1.0)))
+				"Rect2":
+					return Rect2(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("w", 0.0)), float(d.get("h", 0.0)))
+				"NodePath":
+					return NodePath(str(d.get("path", "")))
+	return value
+
+
+static func encode_variant(value: Variant) -> Variant:
+	if value == null or value is bool or value is int or value is float or value is String:
+		return value
+	if value is Vector2:
+		var v: Vector2 = value
+		return {"_type": "Vector2", "x": v.x, "y": v.y}
+	if value is Vector2i:
+		var v: Vector2i = value
+		return {"_type": "Vector2i", "x": v.x, "y": v.y}
+	if value is Vector3:
+		var v: Vector3 = value
+		return {"_type": "Vector3", "x": v.x, "y": v.y, "z": v.z}
+	if value is Vector3i:
+		var v: Vector3i = value
+		return {"_type": "Vector3i", "x": v.x, "y": v.y, "z": v.z}
+	if value is Color:
+		var c: Color = value
+		return {"_type": "Color", "r": c.r, "g": c.g, "b": c.b, "a": c.a}
+	if value is Rect2:
+		var r: Rect2 = value
+		return {"_type": "Rect2", "x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y}
+	if value is NodePath:
+		return str(value)
+	if value is Resource:
+		var res: Resource = value
+		return {"_type": "Resource", "class": res.get_class(), "path": res.resource_path}
+	if value is Array:
+		var out: Array = []
+		for item: Variant in value:
+			out.append(encode_variant(item))
+		return out
+	if value is Dictionary:
+		var out_dict: Dictionary = {}
+		for k: Variant in value.keys():
+			out_dict[str(k)] = encode_variant(value[k])
+		return out_dict
+	return str(value)
+
+
+static func serialize_node_tree(node: Node, max_depth: int, current_depth: int = 0) -> Dictionary:
+	var script_res: Variant = node.get_script()
+	var script_path: String = ""
+	if script_res is Script:
+		script_path = (script_res as Script).resource_path
+
+	var info: Dictionary = {
+		"name": String(node.name),
+		"type": node.get_class(),
+		"path": String(node.get_path()) if node.is_inside_tree() else String(node.name),
+		"script": script_path,
+		"children": [],
+	}
+
+	if current_depth < max_depth:
+		var children_arr: Array = []
+		for child: Node in node.get_children():
+			children_arr.append(serialize_node_tree(child, max_depth, current_depth + 1))
+		info["children"] = children_arr
+
+	return info
+
+
+static func send_result(peer: StreamPeerTCP, id: Variant, result: Variant) -> void:
+	var msg: Dictionary = {
+		"jsonrpc": "2.0",
+		"id": id,
+		"result": encode_variant(result),
+	}
+	var bytes: PackedByteArray = (JSON.stringify(msg) + "\n").to_utf8_buffer()
+	peer.put_data(bytes)
+
+
+static func send_error(peer: StreamPeerTCP, id: Variant, code: int, message: String) -> void:
+	var msg: Dictionary = {
+		"jsonrpc": "2.0",
+		"id": id,
+		"error": {
+			"code": code,
+			"message": message,
+		},
+	}
+	var bytes: PackedByteArray = (JSON.stringify(msg) + "\n").to_utf8_buffer()
+	peer.put_data(bytes)
