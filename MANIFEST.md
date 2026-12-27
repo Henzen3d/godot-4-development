@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.9  
+**Version:** 2.10  
 **Updated:** 2026-12-27  
 **Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8; blueprints floor 4.3+)
 
@@ -60,6 +60,12 @@ This bundle is designed to operate resiliently across multiple Godot MCP environ
 ---
 
 ## Changelog
+
+### 2.10 — 2026-12-27
+- **`snake.md` technical audit & "Cozy Orchard" design upgrade (DeepSeek + verified):** handled bonus expiry/solo-bonus victory invariant, 3-key input burst rejection, growing-tick interpolation, wrap-seam skipping, plain `Dictionary` compatibility (4.3+), sentinel runner + debug hooks (`debug_queue_dir`, `debug_set_food`, `debug_set_bonus`), and a full original zero-asset procedural art spec (continuous tapered tubular body with `_stroke` helper, grounded 2.5D drop shadow, swallow bulge, food-tracking pupils, tongue flick, mouth anticipation, cheek puff, crash X-eyes + recoil, plump coral fruit + diamond bonus with `draw_arc` countdown ring, `PeekPreview` card, and `ControlHint` pill).
+- **`voxel-sandbox-3d.md` & `procedural-chunk-worlds.md` audit fixes (verified on Godot 4.8):** corrected CW front-face winding, fixed feet-origin pivot + `0.01 m` inset overlap AABB, enforced chunk-local vertices with `Chunk_X_Z.position` and `create_trimesh_shape()`, added `y == 0` bedrock + world bounds, DDA `floori()` + `step == 0` `INF`/`NaN` guard, `BlockHighlight` `+0.5` offset (`1.006`), `vertex_color_use_as_albedo = true`, 3-neighbor vertex AO, independent corner `if`s, initial `-25°` pitch, and `debug_look_at`/`debug_break_target`/`debug_place_target` hooks.
+- **`tower-defense.md` & `pathfinding-and-navigation.md` audit fixes (verified on Godot 4.8):** locked M1 to Open-Grid Mazing (`16 × 10`, `(0,5) -> (15,5)` + seeded rocks), fixed side-pocket enemy trapping check (`can_place_obstacle` verifies every unique active enemy cell), added full numeric tower/enemy/armor/slow/early-send/victory tables, `sim_dt := delta * sim_speed` clock rule, remaining-distance `First` metric, `1280×720` layout + `MOUSE_FILTER_IGNORE`, `is_queued_for_deletion()` guard, `debug_*` hooks, and `--fixed-fps 60` `1×` vs `2×` parity test.
+- **`fps-arena-3d.md` & `godot-mcp-tools.md` audit fixes (verified on Godot 4.8):** fixed hitscan `collide_with_areas = true` (excluding Layer 3 body), explicitly overrode `combat-and-damage.md` (no enemy i-frames so all 8 Scatter pellets apply, no gun `time_scale` hitstop, `0.4 s` player melee i-frames only), documented verified runtime `NavigationServer3D` bake (`PARSED_GEOMETRY_STATIC_COLLIDERS` + `map_get_iteration_id() != 0`), added arena/enemy/infinite-reserve ammo numbers, Jolt hand-written `DEFAULT` note, short `WeaponRig`, `debug_aim_at`/`debug_spawn_target` hooks, and documented lack of `mouse_motion` in `game_inject_input`.
 
 ### 2.9 — 2026-12-27
 - **Headless runner hardening (`references/testing-and-ci.md`):** added return-`true` sentinel so aborted `SCRIPT ERROR` tests fail loudly, replaced `--quit-after`-only hang guard with a failing watchdog timer (exit `1`), and updated CI example with `timeout 120` + log scan (verified live on Godot 4.8-stable).

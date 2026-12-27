@@ -19,11 +19,11 @@ Chooses the right Godot 4 pathfinding backend and avoids unit-stacking, blocked-
 
 ## 2. Tower-Defense Path Blocking Invariant
 
-Never allow placing a tower that completely seals the path from **any** spawn to **any** goal **or** traps an active enemy. Before committing placement:
+Never allow placing a tower that completely seals the path from **any** spawn to **any** goal **or** traps an active enemy inside a side pocket. Before committing placement:
 
 ```gdscript
-func can_place_obstacle(cell: Vector2i, spawns: Array[Vector2i], goal: Vector2i) -> bool:
-	if _astar.is_point_solid(cell):
+func can_place_obstacle(cell: Vector2i, spawns: Array[Vector2i], goal: Vector2i, enemy_cells: Array[Vector2i]) -> bool:
+	if _astar.is_point_solid(cell) or cell in spawns or cell == goal or cell in enemy_cells:
 		return false
 	_astar.set_point_solid(cell, true)
 	var valid: bool = true
@@ -31,11 +31,18 @@ func can_place_obstacle(cell: Vector2i, spawns: Array[Vector2i], goal: Vector2i)
 		if _astar.get_id_path(sp, goal).is_empty():
 			valid = false
 			break
+	if valid:
+		var seen: Dictionary = {}
+		for ec: Vector2i in enemy_cells:
+			if seen.has(ec):
+				continue
+			seen[ec] = true
+			if _astar.get_id_path(ec, goal).is_empty():
+				valid = false
+				break
 	_astar.set_point_solid(cell, false)
 	return valid
 ```
-
-Also verify the cell is not occupied by an active enemy (`enemy_cell != cell`) before sealing it.
 
 `AStarGrid2D` setup invariants:
 - Set `astar.offset = Vector2(cell_size * 0.5, cell_size * 0.5)` so path points land on cell centers instead of top-left corners.
@@ -44,7 +51,7 @@ Also verify the cell is not occupied by an active enemy (`enemy_cell != cell`) b
 
 ## 3. NavigationAgent Best Practices (2D & 3D)
 
-- Wait **one physics frame** (`await get_tree().physics_frame`) after scene load or navmesh bake before calling `get_next_path_position()` — the `NavigationServer` synchronizes maps asynchronously.
+- **Map sync & runtime bake (verified on Godot 4.8):** a single `physics_frame` is **not** guaranteed enough after a runtime bake. Set `nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS` (default `BOTH` triggers a GPU-readback warning), `await get_tree().physics_frame` to register `StaticBody3D` colliders, then run `NavigationServer3D.parse_source_geometry_data(nav_mesh, src, nav_region)` + `bake_from_source_geometry_data(nav_mesh, src)` and assign `nav_region.navigation_mesh = nav_mesh`. In agent `_physics_process`, skip horizontal path steering while `NavigationServer3D.map_get_iteration_id(agent.get_navigation_map()) == 0`.
 - Throttle repath requests (e.g., 4–10 Hz or when target moves > `repath_distance_threshold`), never every frame for every unit.
 - Always check `if agent.is_navigation_finished():` before steering toward `next_pos`.
 - For `NavigationAgent3D`, keep `velocity` horizontal (`dir.y = 0.0`) unless flying, and apply gravity separately on `CharacterBody3D`.

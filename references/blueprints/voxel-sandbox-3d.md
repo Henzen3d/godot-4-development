@@ -12,13 +12,13 @@ Archetype inspired by editable block-building worlds (*Minecraft*-style core loo
 
 ## 0. Scope Contract, Non-Goals & Definition of Done
 
-- **Milestone M1 (Editable World Core):** Finite chunk grid centered on origin (`5 × 5` chunks: `cx, cz ∈ [-2, +2]` of `16 × 32 × 16` = `80 × 32 × 80` blocks, so negative world coordinates like `x = -1, z = -16` exist!) seeded with gentle heightmap hills + `GRASS`, `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` palette (6 solid block types; translucent `GLASS` optional on a separate surface in M2), first-person controller (walk, jump, fly toggle optional), **3D DDA voxel raycast** with crisp block wireframe highlight, Left-Click break, Right-Click place (preventing placing inside player AABB!), hotbar (`1–6` + scroll), pause releasing mouse, clean restart.
-- **Milestone M2 (Persistence & Polish — After M1):** Save/load modified block deltas per seed, subtle baked vertex Ambient Occlusion (AO) on corners, break/place particles + audio.
+- **Milestone M1 (Editable World Core):** Finite chunk grid centered on origin (`5 × 5` chunks: `cx, cz ∈ [-2, +2]` of `16 × 32 × 16` = `80 × 32 × 80` blocks, world `x, z ∈ [-32, 31]`, `y ∈ [0, 31]`, `y == 0` unbreakable bedrock!) seeded with gentle heightmap hills + `GRASS`, `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` palette (6 solid block types; translucent `GLASS` optional on a separate surface in M2), first-person controller, **3D DDA voxel raycast** with block wireframe highlight, Left-Click break, Right-Click place (inset AABB overlap guard!), hotbar (`1–6` + scroll), pause releasing mouse, clean restart.
+- **Milestone M2 (Persistence & Polish — After M1):** Save/load modified block deltas per seed, baked corner Ambient Occlusion (AO), break/place particles + audio.
 - **Non-goals:** Mobs/survival combat, crafting tables, redstone/circuits, dynamic flood-fill lighting engine, infinite multiplayer servers.
 - **Definition of Done:**
-  1. World uses **1 Node/Mesh per chunk** (25 chunk meshes total for `5 × 5` — NOT 200,000 nodes!).
-  2. Breaking/placing a block at negative coordinates (`x = -1`, `z = -16`) and on a **chunk boundary** updates BOTH adjacent chunks with zero missing faces or holes.
-  3. Trying to place a block overlapping the player collider is safely rejected.
+  1. World uses **1 Node/Mesh per chunk** (25 chunk meshes total; `node_count < 150`).
+  2. Breaking/placing at negative coordinates (`x = -1`, `z = -16`) and on chunk boundaries/corners updates **all** adjacent chunks with zero holes.
+  3. Placing inside the player collider fails cleanly, while placing flush beside a floor/wall succeeds.
   4. Delta save/load restores exact edits after reload.
 
 ## 1. SceneTree, Node Ownership & Data Flow
@@ -28,13 +28,16 @@ Main (Node3D)                         # GameState, seed, mouse capture, delta sa
 ├── WorldEnvironment                  # Sky + gentle distance fog + ambient lighting
 ├── DirectionalLight3D                # Crisp sunlight with shadows
 ├── VoxelWorld (Node3D)               # Owns chunk Dictionary[Vector2i, VoxelChunk], dirty queue, DDA raycast
-│   └── Chunk_X_Z (Node3D)            # Exactly 1 MeshInstance3D (ArrayMesh) + 1 StaticBody3D (ConcavePolygonShape3D)
-├── BlockHighlight (MeshInstance3D)   # Crisp wireframe cube snapped to targeted voxel
-├── Player (CharacterBody3D)          # First-person move/jump/optional fly, Head + Camera3D
-│   ├── CollisionShape3D              # Box/Capsule (~0.6 × 1.8 × 0.6 m)
-│   └── Head (Node3D) -> Camera3D
+│   └── Chunk_X_Z (Node3D)            # position = (cx*16, 0, cz*16); 1 MeshInstance3D + 1 StaticBody3D
+├── BlockHighlight (MeshInstance3D)   # BoxMesh size 1.006 centered at Vector3(target_block) + Vector3(0.5,0.5,0.5)
+├── Player (CharacterBody3D)          # Origin at FEET!
+│   ├── CollisionShape3D              # Box/Capsule 0.6×1.8×0.6 m, position = (0, 0.9, 0)
+│   └── Head (Node3D)                 # position = (0, 1.6, 0); pitch -25° under --autostart -> Camera3D
 └── UI (CanvasLayer)                  # Crosshair, Hotbar (1-6), Debug/Coords (optional), Pause
 ```
+
+- **Chunk coordinate contract:** place `Chunk_X_Z.position = Vector3(cx * 16, 0, cz * 16)` and emit **chunk-local** vertices in `[0..16, 0..32, 0..16]` (never add world offset twice!).
+- **Collision contract:** build `StaticBody3D`'s shape via `array_mesh.create_trimesh_shape()` (only when vertex count > 0) so physics matches CW visual faces identically (`ConcavePolygonShape3D.backface_collision` defaults to `false`).
 
 ## 2. Core Loop, Rules & Data Contracts
 
@@ -50,19 +53,19 @@ Main (Node3D)                         # GameState, seed, mouse capture, delta sa
 | `toggle_fly` | F | Y |
 | `pause` | Escape, P | Start |
 
-### Block Registry & Terrain
+### Block Registry, Terrain & Bounds
 
-- Block ID `0` = `AIR` (non-solid, transparent).
-- IDs `1..6`: `GRASS` (distinct top/side/bottom atlas tile!), `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` (optional translucent `GLASS` on a separate surface in M2).
-- Generate deterministic terrain with `FastNoiseLite` seeded from `--seed=N` (built into Godot 4 — zero external libs!).
-- Spawn player **above** `get_surface_height(spawn_x, spawn_z) + 2` after the center chunk collision mesh is built (never spawn inside solid terrain or falling into void!).
+- Block ID `0` = `AIR`; IDs `1..6`: `GRASS` (distinct top/side/bottom atlas tile!), `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` (optional translucent `GLASS` in M2).
+- Generate deterministic terrain with `FastNoiseLite` seeded from `--seed=N`. Layer **`y == 0` is unbreakable bedrock**; reject break/place outside `x, z ∈ [-32, 31]` or `y ∈ [1, 31]`.
+- Spawn player **above** `get_surface_height(spawn_x, spawn_z) + 2` after the center chunk collision mesh is built.
 
-### Block Place Overlap Guard
+### Block Place Overlap Guard (Feet-Origin + Inset)
 
-Before committing `place_pos`:
 ```gdscript
+# Player origin is at feet (CollisionShape3D at y=0.9). Inset 0.01 m so standing flush
+# against a floor or wall never blocks adjacent placement due to float micro-sinking.
 var block_aabb := AABB(Vector3(place_pos), Vector3.ONE)
-var player_aabb := AABB(player.global_position - Vector3(0.3, 0.0, 0.3), Vector3(0.6, 1.8, 0.6))
+var player_aabb := AABB(player.global_position - Vector3(0.29, -0.01, 0.29), Vector3(0.58, 1.78, 0.58))
 if block_aabb.intersects(player_aabb):
 	return false
 ```
@@ -71,44 +74,48 @@ if block_aabb.intersects(player_aabb):
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Freezing / 1 FPS on startup | Instantiating a `MeshInstance3D` per voxel | Follow `procedural-chunk-worlds.md`: flat `PackedByteArray` + culled `ArrayMesh` per chunk |
-| Seams/holes after breaking block on chunk edge | Rebuilding only the edited chunk | When `lx == 0` / `lx == SX-1` / `lz == 0` / `lz == SZ-1`, also mark the neighbor chunk dirty! |
-| Inverted / invisible faces (inside-out cube) | Wrong triangle winding order in `ArrayMesh` | Godot front faces are **CLOCKWISE (CW)** when viewed from outside the block (not CCW!); verify one face per direction with a screenshot before meshing all chunks |
-| Wrong blocks break at negative X/Z coords | Using `/` and `%` instead of `floori()` / `posmod()` | Use helpers from `procedural-chunk-worlds.md` |
-| Texture bleeding lines around cube edges | Raw atlas UV `[0, 1]` sampling neighbor pixel | Inset tile UVs by ~0.002–0.005 (and disable mipmap bleed or use nearest filter + padding) |
-| Player falls through floor on frame 1 | Player spawns before chunk `ConcavePolygonShape3D` exists | Build initial center chunk mesh + collider synchronously *before* enabling player gravity |
+| Freezing / 1 FPS on startup | One `MeshInstance3D` per voxel | Flat `PackedByteArray` + culled `ArrayMesh` per chunk (`procedural-chunk-worlds.md`) |
+| Chunks scattered with 16 m gaps | Adding world offset to both `Chunk_X_Z.position` and vertices | Emit chunk-local vertices `[0..16, 0..32, 0..16]` with `Chunk_X_Z.position = (cx*16, 0, cz*16)` |
+| Seams/holes at chunk edges/corners | Rebuilding only edited chunk or using `elif` | Use **independent `if`s** for `lx == 0/15` and `lz == 0/15` (plus diagonal corner chunk for AO) |
+| Inverted / invisible faces | Wrong triangle winding in `ArrayMesh` | Godot front faces are **CLOCKWISE (CW)** viewed from outside (not CCW!) |
+| Wrong blocks break at negative X/Z | Using `int()` / `/` / `%` in DDA or chunk math | Always use `floori()` and `posmod()`; guard `step == 0` with `t_delta/t_max = INF` (no `0 * INF = NaN`) |
+| Player places block inside own legs or blocked by floor | Un-offset `CollisionShape3D` or zero-inset AABB | Keep feet at `Y=0`, shape at `Y=0.9`, and inset overlap AABB by `0.01 m` |
+| Vertex AO / vertex colors invisible | `StandardMaterial3D.vertex_color_use_as_albedo` defaults to `false` | Explicitly set `vertex_color_use_as_albedo = true` on chunk material |
+| `BlockHighlight` off by 0.5 m / Z-fighting | `BoxMesh` centered at `(0,0,0)` | Size `1.006`, position `Vector3(target_block) + Vector3(0.5, 0.5, 0.5)` |
+| Player falls through floor or out of world | Spawning before trimesh or breaking `y == 0` | Build center chunk synchronously first; enforce unbreakable bedrock at `y == 0` |
 
 ## 4. Game Feel / Juice / Camera
 
-- Crisp wireframe outline around targeted block face + subtle micro-pop scale particle burst using the broken block's color.
-- Distinct synthesized crunch/thud SFX for break vs. place; subtle viewmodel bob and hand swing on interact.
-- Corner/vertex AO darkening (4 neighbor checks per vertex) dramatically elevates voxel visual depth with **zero** dynamic lighting cost!
+- Crisp wireframe outline around targeted block + color-matched break particles + synthesized crunch/thud SFX + subtle hand bob/swing.
+- **Vertex AO (M2):** per face vertex, check **3** tangent-plane neighbors (`side1`, `side2`, `corner`) and flip the quad diagonal when `ao0 + ao2 > ao1 + ao3` to eliminate shading artifacts.
 
 ## 5. Game Flow, UI, Input, Audio & Persistence
 
 - Follow `references/patterns/game-shell.md`. Release mouse capture cleanly on `PAUSED`/`TITLE`.
-- Persist sparse block deltas + player position + seed in `user://voxel_world_save.json` (`version: 1`, skip writing under `--no-save`).
+- Persist sparse block deltas + player position + seed in `user://voxel_world_save.json` (`version: 1`, skip under `--no-save`).
 - `get_debug_state()` returns: `state`, `seed`, `player_pos`, `chunk_count`, `node_count`, `selected_block`, `target_block`, `edits_count`, `mouse_captured`.
+- Debug hooks (guarded by `OS.is_debug_build()`, since MCP bridge lacks `mouse_motion`): `debug_look_at(world_pos: Vector3)`, `debug_break_target() -> bool`, `debug_place_target(block_id: int) -> bool`.
 
 ## 6. Tuning, Difficulty & Performance Budget
 
 | Parameter | Default | Budget |
 |---|---|---|
 | Chunk size | `16 × 32 × 16` | Flat `PackedByteArray` (`8192` bytes) |
-| Active slice area | `5 × 5` chunks (`25` total) | `node_count` < `150`! |
-| Reach distance (DDA) | `6.0 m` | Responsive edit reach |
+| Active slice area | `5 × 5` chunks (`cx, cz ∈ [-2, +2]`) | `node_count` < `150`! |
+| Reach distance (DDA) | `6.0 m` | Reject `dist == 0` for `place_pos` |
 | Single-chunk remesh | Immediate on player edit | Target `< 5–10 ms` |
 
 ## 7. Asset Upgrade Path
 
-- Replace procedural colored vertex/atlas tiles with a crisp pixel-art texture atlas (`Nearest` filtering, padded tiles). Block definitions stay strictly ID-indexed so zero meshing/collision logic changes.
+- Replace colored vertex/atlas tiles with a pixel-art texture atlas (`Nearest` filtering, UV inset `0.002–0.005` to avoid bleeding). Block IDs stay invariant so meshing/collision never changes.
 
 ## 8. Acceptance Scenarios & Validation
 
-1. **Headless math & boundary test:**
+1. **Headless math, DDA & boundary test (sentinel runner in `references/testing-and-ci.md`):**
    - Assert `world_to_chunk` / `world_to_local` on `-1`, `-16`, `-17`, `0`, `15`, `16`.
-   - Break a block at `(0, 10, 0)` (chunk boundary) → assert both chunk `(0, 0)` and `(-1, 0)` remesh cleanly with no empty crash.
+   - Assert 3D DDA hits negative coords (`(-0.2, 10.5, -0.5)` along `-X`), straight-down zero-axis ray `(0, -1, 0)` (no `NaN`), and rejects breaking `y == 0` bedrock.
+   - Break a block at corner `(0, 10, 0)` → assert chunks `(0, 0)`, `(-1, 0)`, and `(0, -1)` all remesh cleanly.
 2. **Runtime / MCP playtest:**
-   - Launch with `--autostart --seed=42`. Verify `chunk_count == 25`, `node_count < 150` (proves data-driven meshing!), player grounded on terrain (not falling below `Y = -5`).
-   - Break targeted block → verify `edits_count` increments; attempt to place block inside player AABB → rejected.
-   - Verify Pause releases mouse capture; capture screenshots showing hills, block highlight, and edited voxel seam.
+   - Launch with `--autostart --seed=42`. Verify `chunk_count == 25`, `node_count < 150`, player grounded (`Y >= 0`, not falling below `-5`), camera pitched down `-25°`.
+   - Call `debug_break_target()` → `edits_count` increments; attempt to place inside player legs → rejected; place flush beside wall → succeeds.
+   - Pause releases mouse capture; capture screenshots of hills, `BlockHighlight`, and edited chunk seam.
