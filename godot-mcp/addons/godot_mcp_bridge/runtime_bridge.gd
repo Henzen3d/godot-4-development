@@ -9,14 +9,88 @@ const JsonRpc := preload("res://addons/godot_mcp_bridge/json_rpc_peer.gd")
 const DEFAULT_PORT: int = 9090
 const MAX_LOGS: int = 500
 
+
+class _BridgeLogger extends Logger:
+	var _mutex: Mutex = Mutex.new()
+	var _entries: Array[String] = []
+	var _max_entries: int
+	var _total_logged: int = 0
+	var _dropped: int = 0
+
+	func _init(max_entries: int = MAX_LOGS) -> void:
+		_max_entries = max(1, max_entries)
+
+	func append_entry(level: String, message: String) -> void:
+		var cleaned: String = message.strip_edges(false, true)
+		if cleaned.is_empty():
+			return
+		var line: String = "[%d] [%s] %s" % [Time.get_ticks_msec(), level, cleaned]
+		_mutex.lock()
+		_entries.append(line)
+		_total_logged += 1
+		if _entries.size() > _max_entries:
+			_entries.pop_front()
+			_dropped += 1
+		_mutex.unlock()
+
+	func _log_error(
+		function: String,
+		file: String,
+		line: int,
+		code: String,
+		rationale: String,
+		_editor_notify: bool,
+		error_type: int,
+		_script_backtraces: Array[ScriptBacktrace]
+	) -> void:
+		var level: String = "ERROR"
+		match error_type:
+			Logger.ERROR_TYPE_WARNING:
+				level = "WARN"
+			Logger.ERROR_TYPE_SCRIPT:
+				level = "SCRIPT_ERROR"
+			Logger.ERROR_TYPE_SHADER:
+				level = "SHADER_ERROR"
+		var detail: String = rationale if not rationale.is_empty() else code
+		var loc: String = "%s:%d" % [file, line] if not file.is_empty() else function
+		append_entry(level, "%s (%s in %s)" % [detail, loc, function])
+
+	func _log_message(message: String, error: bool) -> void:
+		append_entry("ERR" if error else "INFO", message)
+
+	func get_logs(cursor: int, limit: int) -> Dictionary:
+		var safe_limit: int = clamp(limit, 1, _max_entries)
+		_mutex.lock()
+		var first_available: int = _dropped
+		var requested: int = max(0, cursor)
+		var missed: int = max(0, first_available - requested)
+		var effective_cursor: int = max(requested, first_available)
+		var start_idx: int = clamp(effective_cursor - first_available, 0, _entries.size())
+		var end_idx: int = min(_entries.size(), start_idx + safe_limit)
+		var slice: Array[String] = _entries.slice(start_idx, end_idx)
+		var result: Dictionary = {
+			"lines": slice,
+			"cursor": effective_cursor,
+			"nextCursor": first_available + end_idx,
+			"total": _total_logged,
+			"dropped": _dropped,
+			"missed": missed,
+		}
+		_mutex.unlock()
+		return result
+
+
 var _tcp_server: TCPServer = TCPServer.new()
 var _clients: Array[Dictionary] = []
 var _port: int = DEFAULT_PORT
-var _logs: Array[String] = []
+var _logger: _BridgeLogger = null
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_logger = _BridgeLogger.new(MAX_LOGS)
+	OS.add_logger(_logger)
+
 	var env_port: String = OS.get_environment("GODOT_MCP_RUNTIME_PORT")
 	if env_port.is_valid_int():
 		_port = int(env_port)
@@ -28,10 +102,15 @@ func _ready() -> void:
 	record_log("McpRuntimeBridge listening on 127.0.0.1:%d" % _port)
 
 
-func record_log(message: String) -> void:
-	_logs.append("[%d] %s" % [Time.get_ticks_msec(), message])
-	if _logs.size() > MAX_LOGS:
-		_logs.pop_front()
+func record_log(message: String, level: String = "INFO") -> void:
+	if _logger != null:
+		_logger.append_entry(level, message)
+
+
+func get_buffered_logs(cursor: int = 0, limit: int = 200) -> Dictionary:
+	if _logger == null:
+		return {"lines": [], "cursor": 0, "nextCursor": 0, "total": 0, "dropped": 0, "missed": 0}
+	return _logger.get_logs(cursor, limit)
 
 
 func _exit_tree() -> void:
@@ -41,6 +120,9 @@ func _exit_tree() -> void:
 	_clients.clear()
 	if _tcp_server.is_listening():
 		_tcp_server.stop()
+	if _logger != null:
+		OS.remove_logger(_logger)
+		_logger = null
 
 
 func _process(_delta: float) -> void:
@@ -102,6 +184,7 @@ func _handle_line(peer: StreamPeerTCP, line: String) -> void:
 				"fps": Engine.get_frames_per_second(),
 				"nodeCount": get_tree().get_node_count(),
 				"paused": get_tree().paused,
+				"timeScale": Engine.time_scale,
 				"ticksMsec": Time.get_ticks_msec(),
 			})
 		"game_get_scene_tree":
@@ -128,14 +211,8 @@ func _handle_line(peer: StreamPeerTCP, line: String) -> void:
 			_cmd_eval(peer, req_id, params)
 		"game_get_logs":
 			var cursor: int = max(0, int(params.get("cursor", 0)))
-			var limit: int = clamp(int(params.get("limit", 200)), 1, 500)
-			var slice: Array[String] = _logs.slice(cursor, min(_logs.size(), cursor + limit))
-			JsonRpc.send_result(peer, req_id, {
-				"lines": slice,
-				"cursor": cursor,
-				"nextCursor": cursor + slice.size(),
-				"total": _logs.size(),
-			})
+			var limit: int = clamp(int(params.get("limit", 200)), 1, MAX_LOGS)
+			JsonRpc.send_result(peer, req_id, get_buffered_logs(cursor, limit))
 		"game_control":
 			_cmd_control(peer, req_id, params)
 		_:
@@ -194,21 +271,52 @@ func _cmd_call_method(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) 
 	JsonRpc.send_result(peer, req_id, {"result": ret})
 
 
+func _dispatch_action_event(action: StringName, pressed: bool, strength: float = 1.0) -> void:
+	var ev: InputEventAction = InputEventAction.new()
+	ev.action = action
+	ev.pressed = pressed
+	ev.strength = strength if pressed else 0.0
+	Input.parse_input_event(ev)
+
+
 func _cmd_inject_input(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
 	var kind: String = str(params.get("kind", ""))
 	match kind:
 		"action_press":
-			var action: StringName = StringName(str(params.get("action", "")))
-			Input.action_press(action, float(params.get("strength", 1.0)))
+			var action_str: String = str(params.get("action", ""))
+			if action_str.is_empty():
+				JsonRpc.send_error(peer, req_id, -32602, "Missing required 'action' parameter.")
+				return
+			var action: StringName = StringName(action_str)
+			if not InputMap.has_action(action):
+				JsonRpc.send_error(peer, req_id, -32602, "Unknown InputMap action: %s" % action_str)
+				return
+			_dispatch_action_event(action, true, float(params.get("strength", 1.0)))
 		"action_release":
-			var action: StringName = StringName(str(params.get("action", "")))
-			Input.action_release(action)
+			var action_str: String = str(params.get("action", ""))
+			if action_str.is_empty():
+				JsonRpc.send_error(peer, req_id, -32602, "Missing required 'action' parameter.")
+				return
+			var action: StringName = StringName(action_str)
+			if not InputMap.has_action(action):
+				JsonRpc.send_error(peer, req_id, -32602, "Unknown InputMap action: %s" % action_str)
+				return
+			_dispatch_action_event(action, false, 0.0)
 		"action_tap":
-			var action: StringName = StringName(str(params.get("action", "")))
+			var action_str: String = str(params.get("action", ""))
+			if action_str.is_empty():
+				JsonRpc.send_error(peer, req_id, -32602, "Missing required 'action' parameter.")
+				return
+			var action: StringName = StringName(action_str)
+			if not InputMap.has_action(action):
+				JsonRpc.send_error(peer, req_id, -32602, "Unknown InputMap action: %s" % action_str)
+				return
 			var duration_ms: int = max(16, int(params.get("durationMs", 100)))
-			Input.action_press(action, float(params.get("strength", 1.0)))
-			get_tree().create_timer(float(duration_ms) / 1000.0).timeout.connect(
-				func() -> void: Input.action_release(action)
+			_dispatch_action_event(action, true, float(params.get("strength", 1.0)))
+			# process_always=true, process_in_physics=false, ignore_time_scale=true
+			# so hitstop (Engine.time_scale == 0) or pause never leaves an action stuck.
+			get_tree().create_timer(float(duration_ms) / 1000.0, true, false, true).timeout.connect(
+				func() -> void: _dispatch_action_event(action, false, 0.0)
 			)
 		"key_press", "key_release":
 			var ev: InputEventKey = InputEventKey.new()

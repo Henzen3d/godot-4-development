@@ -86,6 +86,43 @@ test('MCP server works end-to-end in full mode (init, list, scene create/inspect
   }
 });
 
+test('bridge_install and bridge_uninstall preserve existing editor plugins', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'godot-mcp-plugins-'));
+  const existingPlugin = 'res://addons/gut/plugin.cfg';
+  fs.writeFileSync(
+    path.join(dir, 'project.godot'),
+    `config_version=5\n\n[application]\nconfig/name="Plugins"\n\n[editor_plugins]\nenabled=PackedStringArray("${existingPlugin}")\n`,
+    'utf8'
+  );
+  const srv = startServer({ GODOT_MCP_TOOL_MODE: 'full' });
+
+  try {
+    await srv.rpc(1, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } });
+    const installed = await srv.rpc(2, 'tools/call', {
+      name: 'bridge_install',
+      arguments: { projectPath: dir },
+    });
+    assert.equal(installed.result.isError, false);
+    const afterInstall = fs.readFileSync(path.join(dir, 'project.godot'), 'utf8');
+    assert.ok(afterInstall.includes(existingPlugin), 'existing plugin must be preserved');
+    assert.ok(afterInstall.includes('res://addons/godot_mcp_bridge/plugin.cfg'), 'bridge plugin must be added');
+
+    const uninstalled = await srv.rpc(3, 'tools/call', {
+      name: 'bridge_uninstall',
+      arguments: { projectPath: dir },
+    });
+    assert.equal(uninstalled.result.isError, false);
+    const unData = JSON.parse(uninstalled.result.content[0].text);
+    assert.equal(unData.pluginDisabled, true);
+    const afterUninstall = fs.readFileSync(path.join(dir, 'project.godot'), 'utf8');
+    assert.ok(afterUninstall.includes(existingPlugin), 'existing plugin must survive uninstall');
+    assert.equal(afterUninstall.includes('res://addons/godot_mcp_bridge/plugin.cfg'), false, 'bridge plugin must be removed');
+  } finally {
+    srv.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('MCP server works in compact mode (godot_catalog + godot_call)', async () => {
   const srv = startServer({ GODOT_MCP_TOOL_MODE: 'compact' });
   try {

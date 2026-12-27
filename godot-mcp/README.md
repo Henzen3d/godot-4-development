@@ -13,14 +13,14 @@ Ele combina o melhor das duas abordagens:
 
 ### 1. Configurar o cliente MCP (Antigravity, Cursor, Claude Code, Hermes, VS Code)
 
-Use um dos arquivos prontos em [examples/](file:///d:/Projetos/godot-4-development/godot-mcp/examples/):
+Use um dos arquivos prontos em [examples/](examples/):
 
 ```json
 {
   "mcpServers": {
     "godot-4-8": {
       "command": "node",
-      "args": ["d:/Projetos/godot-4-development/godot-mcp/src/server.mjs"],
+      "args": ["/path/to/godot-4-development/godot-mcp/src/server.mjs"],
       "env": {
         "GODOT_PATH": "C:\\Caminho\\Para\\Godot_v4.8-stable_win64_console.exe",
         "GODOT_MCP_TOOL_MODE": "full"
@@ -71,7 +71,7 @@ Para remover depois antes de publicar o jogo, use `bridge_uninstall`.
 ## Testes
 
 ```powershell
-cd d:\Projetos\godot-4-development\godot-mcp
+cd /path/to/godot-4-development/godot-mcp
 npm test
 ```
 

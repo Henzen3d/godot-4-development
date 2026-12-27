@@ -8,7 +8,17 @@ This document guides AI agents in operating **Model Context Protocol (MCP)** ser
 
 ## Reference Sources & MCP Ecosystems
 
-There are two primary implementations in the Godot 4 ecosystem. MCP servers evolve quickly, so treat the counts and details below as a snapshot and verify against the active session.
+There are three primary setups in the Godot 4 ecosystem. MCP servers evolve quickly, so treat the counts and details below as a snapshot and verify against the active session.
+
+### 0. Bundled `godot-mcp/` (Zero-dependency Node.js 20+ + pure GDScript 2.0 addon for Godot 4.8)
+
+- **65 operations** covering project/`InputMap`/autoload management, UID-preserving file rename, symbol rename, `gdscript_lsp`, `lookup_godot_api` (`ClassDB`), `capture_movie`, `.tscn`/`.tres`/signal editing (no deprecated `load_steps`), physics/audio/shader/UI theme (4.8 sounds)/animation helpers, headless validation/diagnostics/tests/export, an undoable **EditorPlugin** (`127.0.0.1:6550`), and a live **Runtime Bridge** (`127.0.0.1:9090`).
+- **Launch & install:** call `bridge_install` (preserves existing entries in `[editor_plugins] enabled`) to install `addons/godot_mcp_bridge/`, then launch with **`project_run`** (accepts `scenePath`, `headless`, and `userArgs` appended after `--` for `OS.get_cmdline_user_args()`).
+- **Runtime guarantees (v2.5+):**
+  - `game_get_logs` captures `push_error`, `push_warning`, script/shader errors, and stdout/stderr via a `Mutex`-guarded `Logger` (`OS.add_logger()`, Godot 4.5+), with monotonic `cursor`/`nextCursor`, `dropped`, and `missed` fields.
+  - `game_inject_input` dispatches `InputEventAction` via `Input.parse_input_event()` so both `_input()`/`_unhandled_input()` handlers and polling (`Input.is_action_pressed()`) fire; `action_tap` uses `ignore_time_scale = true` so hitstop never leaves an action stuck.
+  - `game_eval` evaluates a **single GDScript `Expression`** against `current_scene` (no `return`, `var`, or multi-statement blocks).
+- **Compact mode:** `GODOT_MCP_TOOL_MODE=compact` exposes `godot_catalog` + `godot_call`.
 
 ### A. `tugcantopaloglu/godot-mcp` (Node.js; fork of `Coding-Solo/godot-mcp`; requires Godot 4.4+)
 
@@ -84,10 +94,11 @@ Ideal for development tasks that do not require an active game window:
 
 ### Runtime Bridge Mode (Running Game Process)
 Required for diagnosing physics, interactions, animations, and dynamic UI:
-- `run_project` temporarily installs the interaction autoload and connects over a per-run loopback port; a manually registered `McpInteractionServer` autoload listens on TCP `127.0.0.1:9090`.
+- Bundled `godot-mcp/`: `project_run` launches the game with `McpRuntimeBridge` listening on `127.0.0.1:9090` (installed via `bridge_install`; optional `userArgs` passed after `--`).
+- External `tugcantopaloglu/godot-mcp`: `run_project` temporarily installs the interaction autoload and connects over a per-run loopback port; a manually registered `McpInteractionServer` autoload listens on TCP `127.0.0.1:9090`.
 - Allows inspecting dynamically spawned nodes that do not exist in static scene files.
 - Captures viewport screenshots at specific frames, or `capture_movie` for frame-exact playback.
-- `game_get_logs` / `game_get_errors` / `get_debug_output` are paged (`cursor`, `limit`, default 200 lines, max 500) and keep only the newest lines — pass `nextCursor` to continue and check `dropped`.
+- `game_get_logs` / `game_get_errors` / `get_debug_output` are paged (`cursor`, `limit`, default 200 lines, max 500) and keep only the newest lines — pass `nextCursor` to continue and check `dropped` (and `missed` on the bundled bridge).
 
 > [!NOTE]
 > If a runtime call fails, verify that:
@@ -131,14 +142,16 @@ To verify mechanics and bug fixes:
 ## 6. Safe Runtime Evaluation (`game_eval`)
 
 When `game_eval` (or equivalent) is enabled:
-- Restrict usage to **queries and diagnostics**:
+- Restrict usage to **read-only queries and diagnostics**.
+- On the **bundled `godot-mcp/` bridge**, `game_eval` uses Godot's `Expression` class evaluated against `get_tree().current_scene`. Pass a **single expression with no `return` statement**:
   ```gdscript
-  # Safe read-only inspection
-  return {
-      "player_pos": get_tree().current_scene.get_node("Player").global_position,
-      "is_on_floor": get_tree().current_scene.get_node("Player").is_on_floor(),
-      "current_health": get_tree().current_scene.get_node("Player").health
-  }
+  # Valid single-expression query (bundled godot-mcp/)
+  {"player_pos": get_node("Player").global_position, "on_floor": get_node("Player").is_on_floor(), "hp": get_node("Player").health}
   ```
+  Or call a dedicated debug snapshot method if the game provides one:
+  ```gdscript
+  get_debug_state()
+  ```
+- Some external servers accept multi-line script bodies with `return`; check the active tool description before calling.
 - Avoid executing permanent state mutations that mask core logic bugs.
-- Never leave temporary eval hooks in production code.
+- Never leave temporary eval hooks in production code (guard optional debug helpers behind `OS.is_debug_build()` or a debug flag).

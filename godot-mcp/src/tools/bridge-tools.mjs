@@ -7,9 +7,30 @@ import { assertGodotProject, writeFileAtomic } from '../utils/paths.mjs';
 import { findGodotBinary } from '../utils/godot-cli.mjs';
 import { pingBridge } from '../utils/bridge-client.mjs';
 import {
+  readProjectMetadata,
   removeProjectGodotSetting,
   setProjectGodotSetting,
 } from '../utils/project-godot.mjs';
+
+const PLUGIN_CFG_PATH = 'res://addons/godot_mcp_bridge/plugin.cfg';
+
+function parsePackedStringArray(raw) {
+  if (!raw || typeof raw !== 'string') return [];
+  const match = raw.match(/^PackedStringArray\(([\s\S]*)\)$/);
+  if (!match) return [];
+  const items = [];
+  const re = /"((?:\\.|[^"\\])*)"/g;
+  let m;
+  while ((m = re.exec(match[1])) !== null) {
+    items.push(m[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
+  }
+  return items;
+}
+
+function serializePackedStringArray(items) {
+  const escaped = items.map((s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
+  return `PackedStringArray(${escaped.join(', ')})`;
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ADDON_SRC_DIR = path.resolve(__dirname, '..', '..', 'addons', 'godot_mcp_bridge');
@@ -67,14 +88,15 @@ export const bridgeTools = [
       }
 
       if (enableEditorPlugin) {
-        const pluginPath = 'res://addons/godot_mcp_bridge/plugin.cfg';
-        const raw = fs.readFileSync(projectFile, 'utf8');
-        if (!raw.includes(pluginPath)) {
+        const meta = readProjectMetadata(projectFile);
+        const existing = parsePackedStringArray(meta.sections.editor_plugins?.enabled);
+        if (!existing.includes(PLUGIN_CFG_PATH)) {
+          existing.push(PLUGIN_CFG_PATH);
           setProjectGodotSetting(
             projectFile,
             'editor_plugins',
             'enabled',
-            `PackedStringArray("${pluginPath}")`
+            serializePackedStringArray(existing)
           );
         }
       }
@@ -117,13 +139,30 @@ export const bridgeTools = [
         dirRemoved = true;
       }
       const autoloadRemoved = removeProjectGodotSetting(projectFile, 'autoload', 'McpRuntimeBridge');
-      return { uninstalled: true, dirRemoved, autoloadRemoved };
+      const meta = readProjectMetadata(projectFile);
+      const existing = parsePackedStringArray(meta.sections.editor_plugins?.enabled);
+      let pluginDisabled = false;
+      if (existing.includes(PLUGIN_CFG_PATH)) {
+        const remaining = existing.filter((p) => p !== PLUGIN_CFG_PATH);
+        if (remaining.length === 0) {
+          removeProjectGodotSetting(projectFile, 'editor_plugins', 'enabled');
+        } else {
+          setProjectGodotSetting(
+            projectFile,
+            'editor_plugins',
+            'enabled',
+            serializePackedStringArray(remaining)
+          );
+        }
+        pluginDisabled = true;
+      }
+      return { uninstalled: true, dirRemoved, autoloadRemoved, pluginDisabled };
     },
   },
   {
     name: 'project_run',
     domain: 'runtime',
-    description: 'Launch the Godot project (optionally a specific scene or headless mode) as a managed background process.',
+    description: 'Launch the Godot project (optionally a specific scene, headless mode, or user CLI args after --) as a managed background process.',
     inputSchema: {
       type: 'object',
       required: ['projectPath'],
@@ -131,9 +170,15 @@ export const bridgeTools = [
         projectPath: { type: 'string' },
         scenePath: { type: 'string', description: 'Optional res:// scene to run instead of main_scene.' },
         headless: { type: 'boolean', default: false },
+        userArgs: {
+          type: 'array',
+          items: { type: 'string' },
+          default: [],
+          description: 'Optional arguments appended after -- (read via OS.get_cmdline_user_args(), e.g. ["--autostart", "--seed=42"]).',
+        },
       },
     },
-    async handler({ projectPath, scenePath = '', headless = false }) {
+    async handler({ projectPath, scenePath = '', headless = false, userArgs = [] }) {
       const { root } = assertGodotProject(projectPath);
       const godot = findGodotBinary();
       if (!godot) {
@@ -148,6 +193,9 @@ export const bridgeTools = [
       const args = ['--path', root];
       if (headless) args.push('--headless');
       if (scenePath) args.push(scenePath);
+      if (Array.isArray(userArgs) && userArgs.length > 0) {
+        args.push('--', ...userArgs.map((a) => String(a)));
+      }
 
       const child = spawn(godot, args, {
         cwd: root,
