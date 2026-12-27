@@ -1,8 +1,8 @@
 # Bundle Manifest
 
-**Version:** 2.4  
-**Updated:** 2026-12-19  
-**Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8)
+**Version:** 2.7  
+**Updated:** 2026-12-27  
+**Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8; blueprints floor 4.3+)
 
 ---
 
@@ -18,7 +18,11 @@
 - `references/audio.md` — Audio system, audio buses, `AudioStreamRandomizer`, polyphony, pooled SFX, music crossfades, and 4.8 UI/Web audio notes.
 - `references/shaders.md` — 2D (`canvas_item`) and 3D (`spatial`) shaders, uniforms, screen-reading textures, instance uniforms, and practical effects.
 - `references/networking.md` — High-level multiplayer, scene synchronization, annotated RPCs, authority notes, and HTTP integration.
-- `references/godot-mcp-tools.md` — Operational manual for Godot MCP servers (ecosystem and versions, discovery, headless/editor bridge/runtime, security, and playtesting).
+- `references/godot-mcp-tools.md` — Operational manual for Godot MCP servers (bundled `godot-mcp/` + external ecosystem, discovery, headless/editor bridge/runtime, security, and playtesting).
+- `references/patterns/` — 7 reusable cross-game mechanics modules (`game-shell`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).
+- `references/blueprints/` — `INDEX.md` router + 15 vertical-slice game blueprints (MVP: `snake`, `platformer-2d`, `horde-survival`, `endless-runner-3d`, `chess`; Wave 2: `tower-defense`, `run-and-gun-boss-rush`, `metroidvania`, `fps-arena-3d`, `brick-breaker`, `one-button-flyer`; Wave 3: `rts-vertical-slice`, `voxel-sandbox-3d`, `falling-block-puzzle`, `paddle-duel`).
+- `tests/validate-docs.mjs` — Automated frontmatter, companion path, section contract, line budget, and markdown link validator.
+- `tests/eval-suite.md` — Standardized A/B benchmark prompts and scoring rubric for cross-agent game-generation testing.
 
 ---
 
@@ -51,6 +55,21 @@ This bundle is designed to operate resiliently across multiple Godot MCP environ
 ---
 
 ## Changelog
+
+### 2.7 — 2026-12-27
+- **Wave 2 & Wave 3 blueprints (10 added — 15 total):** `tower-defense`, `run-and-gun-boss-rush`, `metroidvania` (reuses `precision-mobility`), `fps-arena-3d`, `brick-breaker`, `one-button-flyer`, `rts-vertical-slice`, `voxel-sandbox-3d`, `falling-block-puzzle` (with IP/trade-dress note), and `paddle-duel`.
+- **Verification & benchmarking:** added `tests/validate-docs.mjs` (validates frontmatter, companions, sections, line budgets, `INDEX.md` coverage, and links) and `tests/eval-suite.md` (standardized A/B evaluation matrix and rubric).
+
+### 2.6 — 2026-12-27
+- **Shared patterns (`references/patterns/`):** added 7 lean cross-game modules (`game-shell`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).
+- **Blueprint router & MVP batch (`references/blueprints/`):** added `INDEX.md` (with IP hygiene / non-affiliation notice and neutral slugs) plus the first 5 MVP blueprints: `snake`, `platformer-2d`, `horde-survival`, `endless-runner-3d`, and `chess` (with canonical perft test vectors).
+
+### 2.5 — 2026-12-27
+- **Bundled `godot-mcp/` runtime bridge fixes (verified live on Godot 4.8-stable):**
+  - `runtime_bridge.gd`: registered a `Mutex`-guarded `Logger` via `OS.add_logger()` (4.5+) so `game_get_logs` captures `push_error`, `push_warning`, script/shader errors, and messages with monotonic `cursor`/`nextCursor`, `dropped`, and `missed` fields; switched `game_inject_input` to `Input.parse_input_event(InputEventAction)` so `_input()`/`_unhandled_input()` and polling both fire (with explicit error on unknown actions); set `ignore_time_scale = true` on `action_tap` timer so hitstop never leaves actions stuck; exposed `timeScale` in `game_get_state`.
+  - `bridge-tools.mjs`: `bridge_install` and `bridge_uninstall` now preserve existing entries in `[editor_plugins] enabled`; added optional `userArgs` array to `project_run` (appended after `--` for `OS.get_cmdline_user_args()`).
+  - Updated `godot-mcp/tests/mcp-server.test.mjs` with plugin-preservation coverage (10/10 passing).
+- **Docs & packaging:** fixed `game_eval` single-expression example and `project_run` vs `run_project` distinction in `SKILL.md` and `references/godot-mcp-tools.md`; updated `SKILL.md` frontmatter (`description` + `Codex` in `compatibility`) and added `references/blueprints/INDEX.md` router row; replaced stale absolute path in `godot-mcp/README.md`; compressed the two root JPEG banners (~3.35 MB → ~417 KB, ~88% smaller).
 
 ### 2.4 — 2026-12-19
 - **Code recipe fixes:** frame-rate-independent deceleration (`* delta` with `move_toward`) in the 2D and 3D controllers; spawning and one-shot SFX now parent nodes *before* assigning `global_position`; `Area2D` hitbox damage read dynamically with an invulnerability guard and post-`await` validity checks; threaded scene loading is a guarded state machine that handles `THREAD_LOAD_FAILED` / `THREAD_LOAD_INVALID_RESOURCE`; `HTTPRequest` connects once instead of leaking a one-shot connection when `request()` fails; `AnimationTree.active` and physics callback mode made explicit; `animation_finished` snippets verify which animation ended; audio bus volume handles unknown buses and `-inf` dB; music crossfades cancel overlapping tweens; hit-flash usage notes the HDR 2D requirement and shared-material behavior; outline shader notes the transparent-padding requirement; focus neighbor recipe uses `get_path_to()`.

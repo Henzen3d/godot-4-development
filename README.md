@@ -1,6 +1,6 @@
 # Godot 4.x Development Skill & Knowledge Base 🚀
 
-A comprehensive, production-grade Godot Engine 4.x development skill and reference manual tailored for AI coding agents (Claude Code, Antigravity IDE, Cursor, Hermes Agent, GPT) and human developers.
+A comprehensive, production-grade Godot Engine 4.x development skill and reference manual tailored for AI coding agents (Claude Code, Antigravity IDE, Cursor, Codex, Hermes Agent, GPT) and human developers.
 
 <p align="center">
   <img src="Character_jumping_into_game_engine_202608161833.jpeg" alt="Godot 4 AI Game Development" width="100%">
@@ -22,7 +22,8 @@ This repository provides structured guidelines, GDScript 2.0 idiom patterns, and
 - **Audio & Buses**: Sound buses, `AudioStreamRandomizer`, native polyphony, and pooled one-shot SFX.
 - **Shaders**: 2D (`canvas_item`) and 3D (`spatial`) shaders, screen reading, instance uniforms, and production effects.
 - **High-Level Multiplayer**: RPC annotations, scene replication, multiplayer spawners/synchronizers, and HTTP APIs.
-- **Godot MCP Integration**: Includes a bundled zero-dependency **Godot 4.8 MCP server + GDScript EditorPlugin & Runtime Bridge** (`godot-mcp/`, 65 tools, `full`/`compact` mode) and also supports external MCP servers (`tugcantopaloglu/godot-mcp`, `IvanMurzak/Godot-MCP`).
+- **Game Blueprints & Shared Patterns (v2.6–v2.7)**: 7 reusable cross-game mechanics modules (`references/patterns/`) and **15 vertical-slice game blueprints** (`references/blueprints/INDEX.md`) covering Snake, Classic & Ninja Platformers, Run-and-Gun Boss Rush, Metroidvania, Horde Survival, Chess (with perft vectors), Tower Defense, RTS vertical slice, 3D Endless Runner, 3D FPS Arena, 3D Voxel Sandbox, Brick Breaker, One-Button Flyer, Falling-Block Puzzle, and Paddle Duel — each with explicit scope contracts, LLM trap tables, zero-asset boot, clean-restart hygiene, `.glb` upgrade paths, and playtest scenarios.
+- **Godot MCP Integration**: Includes a bundled zero-dependency **Godot 4.8 MCP server + GDScript EditorPlugin & Runtime Bridge** (`godot-mcp/`, 65 tools, `full`/`compact` mode, live `Logger` error capture, `InputEventAction` injection, `userArgs`) and also supports external MCP servers (`tugcantopaloglu/godot-mcp`, `IvanMurzak/Godot-MCP`).
 
 ### 🧭 Version Coverage
 
@@ -49,7 +50,7 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
 │   ├── addons/godot_mcp_bridge/ # Pure GDScript EditorPlugin (6550) & Runtime Bridge (9090)
 │   ├── examples/                # Ready-to-use client MCP configs (full & compact)
 │   └── tests/                   # Automated Node.js test suite
-└── references/                  # Detailed on-demand topic guides
+├── references/                  # Detailed on-demand topic guides
     ├── gdscript-4.x.md          # GDScript 2.0 best practices and modern syntax
     ├── scenes-and-nodes.md      # SceneTree, node hierarchy, spawning, and event buses
     ├── tscn-and-project-files.md # Safe .tscn, .tres, .uid, and project.godot editing
@@ -59,7 +60,12 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
     ├── audio.md                 # Sound effects, buses, randomizers, and music crossfades
     ├── shaders.md               # Shader uniforms, screen textures, and 2D/3D effects
     ├── networking.md            # High-level multiplayer, RPCs, and HTTP
-    └── godot-mcp-tools.md       # MCP ecosystem, tool discovery, and autonomous operations
+    ├── godot-mcp-tools.md       # MCP ecosystem, tool discovery, and autonomous operations
+    ├── patterns/                # 7 reusable cross-game mechanics modules
+    └── blueprints/              # INDEX.md router + 15 vertical-slice game blueprints
+└── tests/
+    ├── validate-docs.mjs        # Frontmatter, link, companion & section contract checker
+    └── eval-suite.md            # Standardized A/B benchmark prompts & scoring rubric
 ```
 
 ---
@@ -67,7 +73,7 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
 ## 🤖 How to Use with AI Agents
 
 ### Standalone Skill (Zero Setup Required)
-You can use this skill immediately with **Antigravity IDE, Claude Code, Cursor, Hermes Agent, or ChatGPT** simply by adding this repository or `SKILL.md` to your agent's knowledge/skills directory. The agent will read rules and on-demand references to generate precise, error-free Godot 4 code.
+You can use this skill immediately with **Antigravity IDE, Claude Code, Cursor, Codex, Hermes Agent, or ChatGPT** simply by adding this repository or `SKILL.md` to your agent's knowledge/skills directory. The agent will read rules and on-demand references to generate precise, error-free Godot 4 code.
 
 ---
 
@@ -142,6 +148,8 @@ The addon opens no port: it connects out to the hosted `ai-game.dev` relay (defa
 
 ---
 
-## 📄 License
+## 📄 License & Attribution Notice
 
 Distributed under the [MIT License](LICENSE).
+
+Any commercial game titles mentioned in `references/blueprints/INDEX.md` or blueprint prose are referenced strictly as descriptive mechanical comparisons for routing and design clarity. This repository is not affiliated with, endorsed by, or sponsored by any third-party publisher or trademark holder; all third-party trademarks belong to their respective owners. The MIT license applies solely to this repository's documentation and code, not to third-party marks or assets.

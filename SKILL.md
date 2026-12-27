@@ -1,7 +1,7 @@
 ---
 name: godot-4-development
-description: Operational specialist for Godot Engine 4.x for AI coding agents and developers. Use for creating, editing, debugging, testing, running, inspecting, and iterating Godot 4.x projects, including typed GDScript 2.0, scenes, Nodes, Resources, InputMap, signals, 2D/3D physics, responsive UI, animation, audio, shaders, networking, export, and MCP automation. Prioritize inspecting the actual project, using active MCP tools, and verifiable validation before declaring success.
-compatibility: AI Agents (Antigravity, Claude Code, Cursor, Hermes) + Godot 4.x + Bundled godot-mcp/ (or tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP).
+description: Operational specialist for Godot Engine 4.x for AI coding agents and developers. Use for creating, editing, debugging, testing, running, inspecting, and iterating Godot 4.x projects — including building complete 2D/3D games from genre blueprints (Snake, platformers, boss rush, Metroidvania, chess, tower defense, RTS, horde survival, voxel sandbox, endless runner, FPS arena) — with typed GDScript 2.0, scenes, Nodes, Resources, InputMap, signals, physics, UI, animation, audio, shaders, networking, export, and MCP automation. Prioritize inspecting the actual project, using active MCP tools, and verifiable validation before declaring success.
+compatibility: AI Agents (Antigravity, Claude Code, Cursor, Codex, Hermes) + Godot 4.x + Bundled godot-mcp/ (or tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP).
 license: MIT
 ---
 
@@ -68,6 +68,7 @@ This `SKILL.md` acts as the central router. Load the corresponding reference fil
 | `references/shaders.md` | CanvasItem (2D) and Spatial (3D), uniforms, instance uniforms, screen textures, damage flash, outlines, dissolve, and fresnel. |
 | `references/networking.md` | `MultiplayerSynchronizer`, `MultiplayerSpawner`, `@rpc`, network authority, and `HTTPRequest`. |
 | `references/godot-mcp-tools.md` | MCP operational manual: ecosystem/versions, dynamic discovery, headless vs runtime bridge, safety, and playtesting. |
+| `references/blueprints/INDEX.md` | **Game Blueprints router:** read this first when asked to build a complete game or recognizable genre archetype; load 1 blueprint + max 2–3 listed `references/patterns/` companions. |
 
 ---
 
@@ -124,7 +125,10 @@ The Godot MCP ecosystem has multiple active implementations with different archi
 
 - **Dynamic Discovery**: Always query the tool schema of the active session before invoking commands.
 - **Security Mitigation**: Ensure file paths remain within the project directory (see `GODOT_MCP_ALLOWED_DIRS`) and use atomic operations.
-- **Runtime Bridge**: `run_project` temporarily installs the bridge on a per-run loopback port. `127.0.0.1:9090` applies only when `McpInteractionServer` is manually registered as an autoload. If runtime commands (`game_eval`, live inspection) fail, verify the game is running and that the bridge connected.
+- **Runtime Bridge**:
+  - Bundled `godot-mcp/`: install the addon via `bridge_install` and launch with `project_run` (supports `headless` and `userArgs` appended after `--`, e.g., `["--autostart", "--seed=42"]`). `McpRuntimeBridge` listens on `127.0.0.1:9090`, captures errors/warnings via Godot 4.5+ `Logger`, dispatches `InputEventAction` via `Input.parse_input_event()`, and evaluates single-expression GDScript via `Expression` (no `return`).
+  - External `tugcantopaloglu/godot-mcp`: `run_project` temporarily installs the bridge on a per-run loopback port. `127.0.0.1:9090` applies only when `McpInteractionServer` is manually registered as an autoload.
+  - If runtime commands (`game_eval`, live inspection) fail, verify the game is running and that the bridge connected.
 
 ---
 
