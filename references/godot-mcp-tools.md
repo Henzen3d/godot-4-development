@@ -16,8 +16,8 @@ There are three primary setups in the Godot 4 ecosystem. MCP servers evolve quic
 - **Launch & install:** call `bridge_install` (preserves existing entries in `[editor_plugins] enabled`) to install `addons/godot_mcp_bridge/`, then launch with **`project_run`** (accepts `scenePath`, `headless`, and `userArgs` appended after `--` for `OS.get_cmdline_user_args()`).
 - **Runtime guarantees (v2.5+):**
   - `game_get_logs` captures `push_error`, `push_warning`, script/shader errors, and stdout/stderr via a `Mutex`-guarded `Logger` (`OS.add_logger()`, Godot 4.5+), with monotonic `cursor`/`nextCursor`, `dropped`, and `missed` fields.
-  - `game_inject_input` dispatches `InputEventAction` via `Input.parse_input_event()` so both `_input()`/`_unhandled_input()` handlers and polling (`Input.is_action_pressed()`) fire; `action_tap` uses `ignore_time_scale = true` so hitstop never leaves an action stuck.
-  - `game_eval` evaluates a **single GDScript `Expression`** against `current_scene` (no `return`, `var`, or multi-statement blocks).
+  - `game_inject_input` dispatches `InputEventAction` via `Input.parse_input_event()` so both `_input()`/`_unhandled_input()` handlers and polling (`Input.is_action_pressed()`) fire; `action_tap` uses `ignore_time_scale = true` so hitstop never leaves an action stuck. Note: `mouse_click` uses **window** coordinates (convert stretched viewport positions via `get_tree().root.get_final_transform() * viewport_pos`), sends press+release with no drag/motion, and does **not** update `get_global_mouse_position()` — always read `event.position` and expose debug hooks for drag/box-select tests.
+  - `game_eval` evaluates a **single GDScript `Expression`** against `current_scene` (no `return`, `var`, or multi-statement blocks). Note: `McpRuntimeBridge`'s `Logger` subclass requires **Godot 4.5+** (even when a game blueprint itself targets `engine_min: "4.3"`).
 - **Compact mode:** `GODOT_MCP_TOOL_MODE=compact` exposes `godot_catalog` + `godot_call`.
 
 ### A. `tugcantopaloglu/godot-mcp` (Node.js; fork of `Coding-Solo/godot-mcp`; requires Godot 4.4+)

@@ -6,38 +6,34 @@ scope: vertical-slice
 companions: [references/patterns/game-shell.md, references/patterns/pathfinding-and-navigation.md, references/patterns/combat-and-damage.md]
 ---
 
-# Real-Time Strategy (Base-Building & Gathering Vertical Slice)
+# Real-Time Strategy (2D Top-Down Vertical Slice)
 
-Archetype inspired by classic resource-gathering real-time strategy (*Age of Empires*-style loop). **RTS is a massive genre — strictly ship a milestone-gated vertical slice**, never promise a full campaign/tech-tree in one pass.
+Archetype inspired by classic resource-gathering real-time strategy (*Age of Empires*-style loop). **M1 is strictly 2D top-down (`64 × 40` cells, `32 px`, `AStarGrid2D`, `Node2D` units — no physics bodies, no `NavigationAgent`).** A 3D version is a separate later port (note: a hand-written `project.godot` defaults to `DEFAULT` 3D physics unless Jolt is explicitly configured).
+
+> **Combat companion override:** From `combat-and-damage.md`, use **ONLY** death lifecycle and Resource duplication. **NO i-frames, NO hitstop, NO `Area2D` hitboxes** — attackers call `target.take_damage(dmg)` directly on cooldown so 5 soldiers deal 5× damage without freezing the match.
 
 ## 0. Scope Contract, Non-Goals & Definition of Done
 
-- **Milestone M1 (Core RTS Loop — Required):**
-  - 1 compact map (3D top-down angled OR 2D isometric/top-down — default **2D top-down or simple 3D diorama** for speed/clarity), 1 faction (mirrored player vs. AI colors), **2 resources** (e.g., Wood + Gold — or 1 resource first if user asks minimal), **2–3 unit types** (Worker/Gatherer, Soldier/Melee, optional Archer/Ranged), **2–3 buildings** (Town Center, Barracks, House/Supply), box/click unit selection, right-click move/gather/attack commands, unit training queue, worker gather-return-deposit loop, simple scripted enemy AI (gathers, trains small wave, attacks), victory/defeat when enemy/player Town Center falls.
-- **Milestone M2 (Optional Polish — Only After M1 Passes):**
-  - Basic fog-of-war grid mask (unexplored/shrouded/visible), mini-map click-to-pan, control groups (`Ctrl+1..3`).
+- **M1a (Economy & Supply):** `64 × 40` 2D grid map, Wood + Gold nodes (per side: 6 trees, 2 mines), Town Center, Worker gather-deposit-depletion loop, House (`+5` pop cap), typed `TeamEconomy`, self-constructing buildings on timer (no builder unit).
+- **M1b (Combat, AI & Victory):** Barracks, Soldier, box/click selection, right-click context orders (`MOVE`, `GATHER`, `ATTACK`, `ATTACK_MOVE`), non-deadlocking scripted AI, single `_end_match()` victory/defeat guard, clean restart. *(Gamepad exception: desktop mouse+keyboard slice explicitly allowed per `game-shell.md`.)*
+- **M2 (Later — Only After M1 Passes):** Archer + projectiles, `REPAIR`, rally point, fog of war, mini-map click-to-pan, control groups (`Ctrl+1..3`), optional 3D port.
 - **Non-goals:** Tech ages/trees, walls/gates, naval combat, multiplayer lockstep, formations AI.
-- **Definition of Done:**
-  1. Workers reliably cycle `MOVE_TO_NODE -> HARVEST -> RETURN_TO_TC -> DEPOSIT -> REPEAT` even after a resource node depletes (auto-seeking nearest remaining node of same type).
-  2. Box selection selects only **player-owned units** inside screen-space rect, and right-clicking ground spreads units into formation offsets (never stacking on 1 pixel).
-  3. Destroying the enemy Town Center triggers `VICTORY` cleanly; restarting resets economy, buildings, units, and AI state.
 
 ## 1. SceneTree, Node Ownership & Data Flow
 
 ```text
-Main (Node3D / Node2D)                # GameState, match clock, economy per team (0=Player, 1=AI)
-├── Map (NavigationRegion3D/2D)       # Terrain, baked navmesh (or AStarGrid2D), resource nodes
-├── CameraRig (Node3D / Node2D)       # Edge/WASD pan, wheel zoom, clamped strictly to map bounds
-├── SelectionController (Node)        # Left-click/drag box select, right-click context command
-├── BuildingsContainer (Node)         # TownCenter, Barracks, House (team_id, train queue, rally point)
-├── UnitsContainer (Node)             # Worker, Soldier, Archer (team_id, state machine, NavAgent)
-├── ProjectilesContainer (Node)       # Arrows/bolts if ranged unit present
-├── SimpleAI (Node)                   # Periodic decision tick (1–2 s) for team 1
-└── UI (CanvasLayer)                  # Resource bar, Pop cap, Selection panel (train/build buttons),
-                                      # SelectionBoxDraw (Control), EndOverlay
+Main (Node2D)                         # GameState, match clock, TeamEconomy[2], _end_match() guard
+├── Map (Node2D)                      # TileMapLayer/procedural ground + AStarGrid2D + resource nodes
+├── Camera2D                          # WASD/Arrow pan (edge pan OFF under --autostart), wheel zoom, clamped
+├── SelectionController (Node)        # _unhandled_input left click/drag box, right-click context order
+├── BuildingsContainer (Node2D)       # TownCenter, Barracks, House (team_id, train queue, build timer)
+├── UnitsContainer (Node2D)           # Worker, Soldier (team_id, state machine, cached A* path)
+├── SimpleAI (Node)                   # 1.5 s decision tick for team 1
+└── UI (CanvasLayer)                  # HUD + SelectionBoxDraw (ALL containers MOUSE_FILTER_IGNORE!)
+    └── EndOverlay (Control)          # Victory / Defeat + Retry (PROCESS_MODE_ALWAYS)
 ```
 
-- **Decoupled team economy:** Store resources in `economies: Array[Dictionary]` indexed by `team_id` (`0` player, `1` AI) so player and AI share the **exact same** building cost, supply cap, and unit-production logic!
+- **Typed economy (`class_name TeamEconomy extends RefCounted`):** Never use `Array[Dictionary]` — `var w := economies[0]["wood"]` is a **parse error** in Godot 4.8 (`inference_on_variant`). Both player and AI call the **exact same** `try_spend(wood, gold)`, `reserve_pop(n)`, and `release_pop(n)` methods. Queued units reserve population **at order time**.
 
 ## 2. Core Loop, Rules & Data Contracts
 
@@ -46,69 +42,79 @@ Main (Node3D / Node2D)                # GameState, match clock, economy per team
 | Action | Keyboard / Mouse |
 |---|---|
 | `cam_left/right/up/down` | WASD / Arrow Keys |
-| `select` (drag box / single) | Left Mouse |
+| `select` (drag box / single) | Left Mouse (`< 6 px` drag = single click; use `Rect2.abs()`) |
 | `command` (context move/gather/attack) | Right Mouse |
 | `cam_zoom_in/out` | Mouse Wheel |
-| `cancel` | Escape / Right-Click during build placement |
-| `pause` | P |
+| `cancel` / `pause` | Escape / P |
 
-### Unit State Machine (`Worker` & `Combat`)
+### Unit Orders & State Machines
 
-- **Worker:** `IDLE -> MOVE_TO_RESOURCE -> GATHER (interval timer) -> RETURN_TO_DROPOFF -> DEPOSIT -> loop`. On node depletion: search nearest valid node of matching resource type; if none, return to `IDLE`.
-- **Combat:** `IDLE (auto-acquire nearby enemy in aggro radius) -> MOVE_TO_TARGET -> ATTACK (cooldown) -> CHASE / RETURN`. Explicit right-click `MOVE` overrides aggro until arrival.
-- **Context right-click priority:** Enemy unit/building → `ATTACK`; Resource node (workers selected) → `GATHER`; Allied damaged building (optional) → `REPAIR`; Walkable ground → `MOVE` (with spiral/grid formation offsets!).
-- **Selection Box:** Track drag start/end in **screen coordinates** (`Control._draw()`), convert units via `camera.unproject_position()` (3D) or `get_canvas_transform()` (2D) so camera zoom/pan never breaks box selection!
+- **Worker:** `IDLE -> MOVE_TO_RESOURCE -> GATHER -> RETURN_TO_DROPOFF -> DEPOSIT -> loop`.
+  - **Depletion rule:** `node.take(n) -> int` returns amount actually removed; skip nodes with `amount <= 0 or is_queued_for_deletion()` (`is_instance_valid()` stays `true` during the `queue_free()` frame!). On empty node: deposit carried cargo first, then seek nearest valid matching resource; if none, `IDLE`.
+- **Combat (`MOVE` vs `ATTACK_MOVE`):**
+  - `ATTACK_MOVE`: walk toward destination; on enemy unit **or** building within aggro (`5` cells), fight it, then resume destination.
+  - `MOVE`: ignore aggro until arrival.
+  - Priority: **explicit player order > current target > auto-acquire**.
+- **Context right-click:** Enemy unit/building → `ATTACK`; Resource node with mixed selection → workers `GATHER`, soldiers `MOVE`; Walkable ground → `MOVE` (spread into formation offset slots so units never stack!).
+- **Stuck recovery:** Any moving unit with zero cell progress for `2.0 s` repaths once; if still blocked/empty path, transition to `IDLE`.
+- **Buildings:** Self-construct on timer once placed (no builder unit in M1); reject footprints overlapping units, buildings, resources, out-of-bounds, or cutting `TC <-> resources` / `TC <-> enemy` (`pathfinding-and-navigation.md` §2).
 
-### Simple AI Script (No ML Needed)
+### Non-Deadlocking AI Script (Tick Every `1.5 s`, Team 1)
 
-Run every `1.5 s` (never every frame!):
-1. Assign idle workers to nearest Wood/Gold node.
-2. If workers < target (e.g., `5`) and Town Center idle and can afford → train Worker.
-3. If no Barracks and can afford → place Barracks near Town Center (clear spot check).
-4. Train Soldiers up to wave size (`4–6`), then issue `ATTACK_MOVE` toward player Town Center.
+First affordable step wins; if step 1 or 3 is **needed but unaffordable, save for it** (do not spend resources on soldiers first!):
+1. `pop_used + queued >= pop_cap - 1 and pop_cap < 30` → build `House`
+2. `workers < 5` → train `Worker`
+3. no `Barracks` → build `Barracks`
+4. train `Soldier`; once `4` idle soldiers exist, issue `ATTACK_MOVE` **once** to that wave toward player TC
 
-## 3. Game-Specific LLM Traps
+*(Assign any idle workers to nearest valid Wood/Gold node at the start of every tick.)*
+
+## 3. Game-Specific LLM Traps (`AStarGrid2D` + RTS)
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Selected units collapse onto the exact same pixel | Sending identical target pos to whole group | Assign grid/spiral offset slots + soft separation (`pathfinding-and-navigation.md`) |
-| Building placement overlaps units or goes off-map | Missing footprint validity check | Verify inside map bounds + no overlapping building/resource collider before deducting resources |
-| Workers freeze forever after a tree/gold mine empties | Stale reference to freed resource node | Check `is_instance_valid(res_node)` and auto-find nearest remaining node of same type |
-| Clicking HUD "Train Unit" deselects or issues a move order | World click handler consumes UI clicks | Handle world input in `_unhandled_input` + check `gui_get_hovered_control() == null` |
-| Box selection misses units when zoomed/panned | Mixing world coords with screen drag rect | Compare normalized screen-space `Rect2` against projected unit screen positions |
-| Supply/resource race between UI and AI | Duplicated hardcoded deduction logic | Centralize `try_spend(team_id, cost) -> bool` and `can_train(team_id, def) -> bool` |
+| Workers never walk to mine/TC | Path to a **solid** cell returns empty | Target a **free cell adjacent** to the building/resource footprint |
+| Unit freezes after placement | Path starting on a solid cell returns empty | Reject building footprints containing any unit |
+| Units clip diagonally through corners | `diagonal_mode` defaults to `ALWAYS` | Set `AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES` |
+| Units walk along cell top-left corners | Grid point positions default to origin | Set `astar.offset = Vector2(cell_size * 0.5, cell_size * 0.5)` |
+| Buildings stop blocking after resize | Calling `update()` after region setup wipes solids | Configure region/size/offset and call `update()` **once**, then mark solids |
+| Full-screen overlay eats all clicks | Default `mouse_filter` on `Control` is `STOP` | Set `MOUSE_FILTER_IGNORE` on `SelectionBoxDraw` & HUD roots; handle map input in `_unhandled_input` |
+| Units stack on 1 pixel | Sending identical target cell to whole group | Assign grid/spiral offset slots around destination + soft separation |
+| Match crashes or double-ends on tie | Both TCs hit 0 HP in same frame | Single `_end_match(victory)` guard (tie → `DEFEAT`); halt AI and unit ticks immediately |
 
 ## 4. Game Feel / Juice / Camera
 
-- Crisp green selection rings under selected units, floating context-command pulse (move arrow / red attack ping / gold gather ping) on right-click.
-- Subtle hit flash, HP bars shown when selected or damaged, building construction progress bar, train queue progress icon.
-- Distinct silhouettes + team accent colors + shapes/banners (color-independent readability!).
+- Green selection rings, command pulse pings (move / red attack / gold gather), HP bars when selected/damaged, self-construction & train-queue progress bars.
+- Distinct silhouettes + team colors/banners (color-independent readability).
 
 ## 5. Game Flow, UI, Input, Audio & Persistence
 
 - Follow `references/patterns/game-shell.md`. Support `--autostart`, `--seed=N`, `--no-save`.
-- `get_debug_state()` returns: `state`, `match_time`, `player_wood`, `player_gold`, `player_units`, `player_buildings`, `ai_units`, `ai_buildings`, `selected_count`, `player_tc_hp`, `ai_tc_hp`.
+- `get_debug_state()` returns: `state`, `match_time`, `player_wood`, `player_gold`, `player_units`, `player_buildings`, `ai_units`, `ai_buildings`, `pop_used`, `pop_cap`, `queue`, `worker_states`, `selected_count`, `player_tc_hp`, `ai_tc_hp`, `seed`, `paused`, `time_scale`.
+- Test hooks (guarded by `OS.is_debug_build()`, since bridge `mouse_click` does not drag or update `get_global_mouse_position()`): `debug_select_rect(screen_rect: Rect2)` and `debug_command(cell: Vector2i)`. Read clicks from `event.position`.
 - Persist `wins`, `best_time`, and camera pan speed in `user://rts_save.json` (`version: 1`).
 
 ## 6. Tuning, Difficulty & Performance Budget
 
-| Parameter | Default | Note |
-|---|---|---|
-| Starting economy | `200 Wood, 100 Gold` | 3 Workers + 1 Town Center |
-| Pop cap | `4` base + `5` per House (max `30`) | Keeps slice brisk |
-| Worker carry / time | `10` per `2.0 s` harvest | Readable gather loop |
-| Soldier cost / HP / dmg | `60 Wood, 20 Gold` / `60 HP` / `8 dmg` | Clear combat pacing |
-| Budgets | `<= 30` units/team, AI tick `1.5 s` | Smooth 60 FPS |
+| Entity / Param | Cost | Time | HP | Stats / Notes |
+|---|---|---|---|---|
+| **Worker** | `50W` | `10 s` | `30` | Carry `10`, harvest `2.0 s` |
+| **Soldier** | `60W, 20G` | `12 s` | `60` | `8 dmg / 1.0 s`, range `1 cell` |
+| **House** | `50W` | `8 s` | `200` | `+5` pop cap (max `30`) |
+| **Barracks** | `120W` | `15 s` | `300` | Trains Soldiers |
+| **Town Center** | — | — | `600` | Start `200W, 100G`, `3` Workers, cap `4` |
+| **Resources / Side** | — | — | — | `6` Trees (`200` ea), `2` Mines (`300` ea) |
+| **Units / AI** | — | — | — | Speed `3 cells/s`, Aggro `5 cells`, `<= 30` units/team, AI tick `1.5 s` |
 
-## 7. Asset Upgrade Path (Tripo 3D / Blender `.glb`)
+## 7. Asset Upgrade Path
 
-- Mount unit and building `.glb` models inside `VisualRoot` keeping selection rings, collision radii, and `NavigationAgent` radii separate. Swap primitive cubes/cylinders for stylized medieval/sci-fi assets with zero economy or AI changes.
+- Mount stylized 2D sprites (or later 3D `.glb` meshes inside `VisualRoot` in an M2 3D port) separate from selection rings and logical grid occupancy.
 
 ## 8. Acceptance Scenarios & Validation
 
-1. **M1 Gameplay playtest (runtime/MCP):**
-   - Launch with `--autostart --seed=11`. Verify `player_units >= 3`, `ai_units >= 3`, both Town Centers alive.
-   - Select worker, right-click resource node → verify `player_wood` or `player_gold` increases after harvest cycle.
-   - Train 1 unit at Town Center → verify resources deducted and unit spawns at rally point when timer finishes.
-   - Place Barracks → verify valid placement check deducts cost and spawns building.
-   - Destroy AI Town Center (debug or combat) → `VICTORY`. Restart 3× → clean state reset, zero errors.
+1. **Autonomous AI test (catches deadlock, `AStarGrid2D`, and `ATTACK_MOVE` bugs at once!):**
+   - Run headless with `--fixed-fps 60 -- --autostart --seed=11 --no-save` for **4 simulated minutes** with zero player input → assert AI built House + Barracks, trained Soldiers, and **`player_tc_hp < 600`** with zero script errors.
+2. **M1 Economy & Combat checks (headless / MCP):**
+   - Select worker (`debug_select_rect`), send to resource (`debug_command`) → Wood/Gold increases; deplete node → worker deposits cargo and switches node (never freezes).
+   - Queue 2 Workers when `pop_used = 3, cap = 4` → second order rejected until House finishes.
+   - Destroy AI TC → `VICTORY`; destroy both TCs same frame → `DEFEAT`. Restart 3× → clean state reset, zero errors in `game_get_logs`.

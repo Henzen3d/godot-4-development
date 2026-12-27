@@ -37,6 +37,11 @@ func can_place_obstacle(cell: Vector2i, spawns: Array[Vector2i], goal: Vector2i)
 
 Also verify the cell is not occupied by an active enemy (`enemy_cell != cell`) before sealing it.
 
+`AStarGrid2D` setup invariants:
+- Set `astar.offset = Vector2(cell_size * 0.5, cell_size * 0.5)` so path points land on cell centers instead of top-left corners.
+- Set `astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES` so units cannot clip diagonally through wall corners.
+- Configure `region`, `cell_size`, and `offset` and call `astar.update()` **once** at init — calling `update()` later wipes all marked solid cells!
+
 ## 3. NavigationAgent Best Practices (2D & 3D)
 
 - Wait **one physics frame** (`await get_tree().physics_frame`) after scene load or navmesh bake before calling `get_next_path_position()` — the `NavigationServer` synchronizes maps asynchronously.

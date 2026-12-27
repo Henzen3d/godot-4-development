@@ -44,7 +44,7 @@ func reset_run_state() -> void:
 ## 3. Input, Gamepad & Accessibility Defaults
 
 - Declare all actions in `project.godot` `[input]` (never hardcode keycodes in gameplay scripts).
-- Bind keyboard **and** gamepad inputs for primary movement, confirm, cancel/pause, and primary action.
+- Bind keyboard **and** gamepad inputs for primary movement, confirm, cancel/pause, and primary action (mouse-driven genres such as Chess or desktop RTS slices may mark gamepad optional when explicitly documented in their blueprint).
 - Give the first button on every menu screen initial focus (`call_deferred("grab_focus")`) and keep focus neighbors navigable (see `references/ui.md`).
 - Set `mouse_filter = Control.MOUSE_FILTER_IGNORE` on non-interactive HUD containers/labels so they never swallow gameplay clicks.
 - Provide color-independent cues (shape, icon, pattern, or text label alongside color) and a `screen_shake_enabled` / reduced-flash toggle in settings.
@@ -86,4 +86,4 @@ func get_debug_state() -> Dictionary:
 	}
 ```
 
-MCP runtime evaluation calls `get_debug_state()` as a single expression (no `return` keyword on the bundled `godot-mcp/` bridge).
+MCP runtime evaluation calls `get_debug_state()` as a single expression (no `return` keyword on the bundled `godot-mcp/` bridge). For drag/box-select or board moves where injected `mouse_click` lacks drag events, expose explicit debug hooks (`debug_play`, `debug_select_rect`, etc.) guarded by `OS.is_debug_build()`.

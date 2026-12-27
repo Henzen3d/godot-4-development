@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.8  
+**Version:** 2.9  
 **Updated:** 2026-12-27  
 **Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8; blueprints floor 4.3+)
 
@@ -22,6 +22,7 @@
 - `references/testing-and-ci.md` — Exit-code-safe `SceneTree` headless runner, smoke/soak checks, GUT/gdUnit4 CLI commands, and Godot 4.8 CI template.
 - `references/export-and-release.md` — Pre-export hygiene (stripping MCP bridge), headless CLI export, Web COOP/COEP & audio pitfalls, Android 4.8, and ship checklist.
 - `references/ecosystem-addons.md` — Curated MIT Godot 4 addons (zero-dependency default; safe adoption checklist).
+- `references/assets-starter-kit.md` — Two-tier starter asset strategy (zero-binary procedural props, curated 100% CC0 sources, and `.glb` `VisualRoot` drop-in contract).
 - `references/godot-mcp-tools.md` — Operational manual for Godot MCP servers (bundled `godot-mcp/` + external ecosystem, discovery, headless/editor bridge/runtime, security, and playtesting).
 - `references/patterns/` — 8 reusable cross-game mechanics & workflow modules (`game-shell`, `game-loop-workflow`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).
 - `references/blueprints/` — `INDEX.md` router + 15 vertical-slice game blueprints (MVP: `snake`, `platformer-2d`, `horde-survival`, `endless-runner-3d`, `chess`; Wave 2: `tower-defense`, `run-and-gun-boss-rush`, `metroidvania`, `fps-arena-3d`, `brick-breaker`, `one-button-flyer`; Wave 3: `rts-vertical-slice`, `voxel-sandbox-3d`, `falling-block-puzzle`, `paddle-duel`).
@@ -59,6 +60,12 @@ This bundle is designed to operate resiliently across multiple Godot MCP environ
 ---
 
 ## Changelog
+
+### 2.9 — 2026-12-27
+- **Headless runner hardening (`references/testing-and-ci.md`):** added return-`true` sentinel so aborted `SCRIPT ERROR` tests fail loudly, replaced `--quit-after`-only hang guard with a failing watchdog timer (exit `1`), and updated CI example with `timeout 120` + log scan (verified live on Godot 4.8-stable).
+- **`chess.md` audit fixes:** removed conflicting `grid-logic` companion; added M1/M2 split; upgraded mandatory perft gate to include Pos 3 (`D4=43238`), Pos 4 (`D3=9467`), Pos 5 (`D3=62379`), Start D1–D4, Kiwipete D1–D3, rook-capture castling FEN, mate-on-100th-half-move FEN, and stalemate FEN; fixed repetition key (no move counters, legal-EP only); required `PackedInt32Array.duplicate()`, thread `generation`/`_abort`/`wait_to_finish()`, and Web single-thread fallback; replaced Unicode glyphs with procedural `Polygon2D`/`_draw()`; moved `PromotionModal` under `CanvasLayer` with full transaction contract; switched save format to `start_fen` + UCI move replay; added draw result codes, precedence, and `debug_play`/`square_to_screen` hooks.
+- **`rts-vertical-slice.md` audit fixes:** locked M1 strictly to 2D top-down (`64×40`, `32 px`, `AStarGrid2D`, `Node2D`, M1a/M1b/M2); fixed AI population deadlock (House priority + order-time pop reservation); explicitly overrode `combat-and-damage.md` (no i-frames, no hitstop, no `Area2D`); added full numeric baseline table, self-constructing buildings, typed `TeamEconomy` (fixing 4.8 `inference_on_variant`), `ATTACK_MOVE` definition, `AStarGrid2D` traps table (`DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES`, `offset`, single `update()`, adjacent free target), depletion/stuck/`_end_match()` guards, `MOUSE_FILTER_IGNORE` + `_unhandled_input`, autonomous-AI `--fixed-fps 60` test, and `debug_select_rect`/`debug_command` hooks.
+- **Cross-file alignment & assets guide:** updated `game-shell.md` (gamepad exception + debug hooks), `pathfinding-and-navigation.md` (`AStarGrid2D` invariants), and `godot-mcp-tools.md` (`Logger` 4.5+ note + `mouse_click` window-space/no-drag caveat); added `references/assets-starter-kit.md` (procedural + CC0 guide, paired with companion `godot-4-starter-assets` repo).
 
 ### 2.8 — 2026-12-27
 - **CI & verification guides:** added `.github/workflows/ci.yml` (runs `tests/validate-docs.mjs` + `godot-mcp` tests) and `references/testing-and-ci.md` (exit-code-safe `SceneTree` runner verified live on Godot 4.8-stable, smoke/soak checks, GUT/gdUnit4, and Godot 4.8 GitHub Actions template).

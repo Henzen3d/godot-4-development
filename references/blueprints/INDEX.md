@@ -30,7 +30,7 @@ All blueprint filenames and headings use **generic mechanical genre names**. Com
 | [`paddle-duel.md`](paddle-duel.md) | Paddle duel, Pong-like, 2-player rally | Complete (W3) | 4.3 | `game-shell` |
 | [`brick-breaker.md`](brick-breaker.md) | Brick breaker, Breakout, Arkanoid-like | Complete (W2) | 4.3 | `game-shell`, `spawning-and-difficulty` |
 | [`falling-block-puzzle.md`](falling-block-puzzle.md) | Falling-block puzzle, Tetris-like, block stacker | Complete (W3) | 4.3 | `game-shell`, `grid-logic` |
-| [`chess.md`](chess.md) | Chess, xadrez, board strategy with AI | Complete (MVP) | 4.3 | `game-shell`, `grid-logic` |
+| [`chess.md`](chess.md) | Chess, xadrez, board strategy with AI | Complete (MVP) | 4.3 | `game-shell` |
 
 ### 2D Action, Platformers & Survival
 

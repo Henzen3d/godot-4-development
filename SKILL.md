@@ -70,6 +70,7 @@ This `SKILL.md` acts as the central router. Load the corresponding reference fil
 | `references/testing-and-ci.md` | Headless test runners with real exit codes, smoke tests, soak checks, GUT/gdUnit4, and CI pipelines. |
 | `references/export-and-release.md` | Pre-export hygiene, headless CLI export, Web COOP/COEP & audio pitfalls, Android 4.8, and ship checklists. |
 | `references/ecosystem-addons.md` | Curated MIT Godot 4 addons (zero-dependency first; when to adopt GUT, LimboAI, Dialogue Manager, Phantom Camera, etc.). |
+| `references/assets-starter-kit.md` | Two-tier starter asset strategy: zero-binary procedural props, curated 100% CC0 sources, and `.glb` `VisualRoot` drop-in contract. |
 | `references/godot-mcp-tools.md` | MCP operational manual: ecosystem/versions, dynamic discovery, headless vs runtime bridge, safety, and playtesting. |
 | `references/blueprints/INDEX.md` | **Game Blueprints router:** read this first when asked to build a complete game or recognizable genre archetype; load 1 blueprint + max 2–3 listed `references/patterns/` companions. For open-ended / original game prompts, load `references/patterns/game-loop-workflow.md`. |
 

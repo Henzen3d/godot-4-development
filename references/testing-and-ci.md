@@ -33,6 +33,11 @@ var _failed: int = 0
 
 
 func _initialize() -> void:
+	# Watchdog that FAILS on stalled async tests (unlike --quit-after, which exits 0!).
+	create_timer(60.0, true, false, true).timeout.connect(func() -> void:
+		printerr("FAIL: watchdog timeout")
+		quit(1)
+	)
 	_run_test("math_sanity", _test_math_sanity)
 	# Add pure RefCounted logic tests (grid, chess perft, save migration, etc.) here.
 	print("SUMMARY: passed=%d failed=%d" % [_passed, _failed])
@@ -41,8 +46,13 @@ func _initialize() -> void:
 
 func _run_test(name: String, fn: Callable) -> void:
 	var before: int = _failed
-	fn.call()
-	if _failed == before:
+	# Every test MUST return true as its last line; a runtime SCRIPT ERROR aborts
+	# the function before returning, so completed != true catches silent failures.
+	var completed: Variant = fn.call()
+	if completed != true:
+		_failed += 1
+		printerr("FAIL (aborted): %s" % name)
+	elif _failed == before:
 		_passed += 1
 		print("PASS: %s" % name)
 
@@ -59,12 +69,13 @@ func _expect_true(cond: bool, label: String) -> void:
 		printerr("FAIL [%s]: condition was false" % label)
 
 
-func _test_math_sanity() -> void:
+func _test_math_sanity() -> bool:
 	_expect_eq(posmod(-1, 16), 15, "posmod negative wrap")
 	_expect_true(floori(-0.1) == -1, "floori negative coord")
+	return true
 ```
 
-- For multi-frame scene/physics tests, override `_process()` or `await create_timer(0.1).timeout` inside an async runner, keeping a hard timeout guard (`--quit-after 300`) so a stalled `await` never hangs CI.
+- **Important:** Do **not** rely on `--quit-after` alone as a hang guard — `--quit-after` exits with code **`0`**, turning a stalled `await` into a green CI run. Always use the failing watchdog timer above (and/or OS `timeout 120`), **and** scan the log for `SCRIPT ERROR|PARSE ERROR` because the return-`true` sentinel does not catch errors inside helper functions invoked by a test.
 
 ---
 
@@ -137,7 +148,9 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --import
       - name: Run GDScript unit tests
-        run: godot --headless --path . --script res://tests/test_runner.gd
+        run: |
+          timeout 120 godot --headless --path . --script res://tests/test_runner.gd > test.log 2>&1 || { cat test.log; exit 1; }
+          if grep -nE "SCRIPT ERROR|PARSE ERROR" test.log; then cat test.log; exit 1; fi
       - name: Headless smoke boot
         run: |
           godot --headless --path . --quit-after 180 -- --autostart --seed=42 --no-save > smoke.log 2>&1

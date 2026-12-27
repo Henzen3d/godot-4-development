@@ -65,6 +65,7 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
     ├── testing-and-ci.md        # Exit-code-safe headless runner, smoke tests, and CI
     ├── export-and-release.md    # Pre-export hygiene, CLI export, Web COOP/COEP, Android 4.8
     ├── ecosystem-addons.md      # Curated MIT Godot 4 addons (zero-dependency first)
+    ├── assets-starter-kit.md    # Procedural props + CC0 asset guide + .glb drop-in contract
     ├── godot-mcp-tools.md       # MCP ecosystem, tool discovery, and autonomous operations
     ├── patterns/                # 8 reusable cross-game mechanics & workflow modules
     └── blueprints/              # INDEX.md router + 15 vertical-slice game blueprints
