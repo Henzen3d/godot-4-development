@@ -64,6 +64,7 @@ function checkBacktickRefs(filePath) {
 }
 
 // 1. Validate patterns
+const indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
 const patternFiles = fs.readdirSync(PATTERNS_DIR).filter((f) => f.endsWith('.md')).sort();
 if (patternFiles.length === 0) errors.push('No pattern files found in references/patterns/');
 for (const file of patternFiles) {
@@ -77,12 +78,14 @@ for (const file of patternFiles) {
   for (const key of ['pattern', 'engine_min', 'tested_with']) {
     if (!fm[key]) errors.push(`Missing frontmatter key "${key}" in references/patterns/${file}`);
   }
+  if (!indexContent.includes(`(${`../patterns/${file}`})`)) {
+    errors.push(`Pattern ${file} is not linked in references/blueprints/INDEX.md`);
+  }
   checkMarkdownLinks(full);
   checkBacktickRefs(full);
 }
 
 // 2. Validate blueprints
-const indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
 const blueprintFiles = fs
   .readdirSync(BLUEPRINTS_DIR)
   .filter((f) => f.endsWith('.md') && f !== 'INDEX.md')
@@ -128,9 +131,26 @@ for (const file of blueprintFiles) {
   checkBacktickRefs(full);
 }
 
-// 3. Validate top-level and existing reference docs
-const topDocs = ['SKILL.md', 'README.md', 'MANIFEST.md', 'references/godot-mcp-tools.md', 'references/blueprints/INDEX.md'];
-for (const rel of topDocs) {
+// 3. Validate top-level docs, CI workflow, and all topic reference guides
+const ciPath = path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
+if (!fs.existsSync(ciPath)) {
+  errors.push('Missing CI workflow: .github/workflows/ci.yml');
+}
+
+const refsDir = path.join(REPO_ROOT, 'references');
+const topicGuideFiles = fs
+  .readdirSync(refsDir)
+  .filter((f) => f.endsWith('.md'))
+  .sort();
+
+const docsToCheck = [
+  'SKILL.md',
+  'README.md',
+  'MANIFEST.md',
+  'references/blueprints/INDEX.md',
+  ...topicGuideFiles.map((f) => `references/${f}`),
+];
+for (const rel of docsToCheck) {
   const full = path.join(REPO_ROOT, rel);
   if (fs.existsSync(full)) {
     checkMarkdownLinks(full);
@@ -145,5 +165,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `DOC VALIDATION PASSED: ${patternFiles.length} patterns, ${blueprintFiles.length} blueprints, all links & frontmatter valid.`
+  `DOC VALIDATION PASSED: ${topicGuideFiles.length} topic guides, ${patternFiles.length} patterns, ${blueprintFiles.length} blueprints, CI workflow present, all links & frontmatter valid.`
 );

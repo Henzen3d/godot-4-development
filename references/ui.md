@@ -169,3 +169,12 @@ func setup_theme_sounds(theme: Theme, click: AudioStream) -> void:
 - **Resize font to fit:** `Label.resize_font_to_fit` and `RichTextLabel.resize_font_to_fit` (4.8+) shrink the font size automatically when text would overflow its rect — useful for localized strings and user-generated names. Check the companion minimum-font-size property in the Inspector to avoid unreadable text.
 - **`SpinBox.format`:** 4.8 adds the `format` property (printf-style, e.g. `"%.1f s"`) and deprecates `prefix`/`suffix`.
 - **Built-in fullscreen toggle:** new 4.8 projects ship the built-in `ui_toggle_fullscreen` action (Alt+Enter; Ctrl+Cmd+F on macOS). Disable it with `display/window/size/enable_toggle_fullscreen_shortcut` or rebind the action instead of writing a custom F11 handler.
+
+---
+
+## 10. Localization / Internationalization (I18n)
+
+- Use stable translation keys (e.g., `"UI_PLAY"`, `"HUD_SCORE_FMT"`) with `tr()` / `tr_n()` backed by `.csv` or `.po` files registered under **Project Settings → Localization → Translations**.
+- Switch languages at runtime via `TranslationServer.set_locale("pt_BR")`. `Label`, `Button`, and similar `Control` text properties update automatically when `auto_translate_mode` is enabled.
+- **Never concatenate localized fragments** (avoid `tr("SCORE") + ": " + str(score)`). Use format placeholders (`tr("HUD_SCORE_FMT") % score`) so word order adapts cleanly across languages.
+- Test layouts with **+30% longer strings** (e.g., PT-BR or DE) and pair flexible `Container`s with `Label.resize_font_to_fit` (4.8+) to prevent clipping or overlap.

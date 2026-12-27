@@ -9,6 +9,7 @@ On-demand, vertical-slice-scoped blueprints for building **complete, polished, v
 3. Load engine-topic references (`references/*.md`) only when API details are needed.
 4. Before finalizing, run the blueprint's **Acceptance Scenarios & Validation** (static import/check + headless logic tests + runtime/MCP playtest when available).
 5. **Greenfield vs Existing Project:** if a `project.godot` already exists, respect its autoloads, InputMap, physics layers, and scene conventions instead of blindly overwriting them.
+6. **Open-ended / original ideas:** if no blueprint matches closely, load [`../patterns/game-loop-workflow.md`](../patterns/game-loop-workflow.md) + [`../patterns/game-shell.md`](../patterns/game-shell.md).
 
 ## Intellectual Property & Naming Hygiene
 
@@ -58,6 +59,7 @@ All blueprint filenames and headings use **generic mechanical genre names**. Com
 ## Shared Mechanics Patterns (`references/patterns/`)
 
 - [`game-shell.md`](../patterns/game-shell.md) — Lifecycle, clean restart, InputMap/gamepad, zero-asset boot, versioned saves, `--autostart`/`--seed`, `get_debug_state()`.
+- [`game-loop-workflow.md`](../patterns/game-loop-workflow.md) — One-round clarification, one-page brief, iterative pass budgets, exploit checks, and honest handover card for open-ended ideas.
 - [`grid-logic.md`](../patterns/grid-logic.md) — Pure data board, negative-safe cell math, fixed-step ticks, FIFO input queue, deterministic free-cell pick.
 - [`combat-and-damage.md`](../patterns/combat-and-damage.md) — Hitbox/hurtbox layers, i-frames, deferred physics safety, telegraph→active→recovery, decoupled hit feedback.
 - [`spawning-and-difficulty.md`](../patterns/spawning-and-difficulty.md) — Seeded wave director, bounded difficulty clamps, object pooling, performance/soak budgets.

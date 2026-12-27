@@ -22,7 +22,8 @@ This repository provides structured guidelines, GDScript 2.0 idiom patterns, and
 - **Audio & Buses**: Sound buses, `AudioStreamRandomizer`, native polyphony, and pooled one-shot SFX.
 - **Shaders**: 2D (`canvas_item`) and 3D (`spatial`) shaders, screen reading, instance uniforms, and production effects.
 - **High-Level Multiplayer**: RPC annotations, scene replication, multiplayer spawners/synchronizers, and HTTP APIs.
-- **Game Blueprints & Shared Patterns (v2.6–v2.7)**: 7 reusable cross-game mechanics modules (`references/patterns/`) and **15 vertical-slice game blueprints** (`references/blueprints/INDEX.md`) covering Snake, Classic & Ninja Platformers, Run-and-Gun Boss Rush, Metroidvania, Horde Survival, Chess (with perft vectors), Tower Defense, RTS vertical slice, 3D Endless Runner, 3D FPS Arena, 3D Voxel Sandbox, Brick Breaker, One-Button Flyer, Falling-Block Puzzle, and Paddle Duel — each with explicit scope contracts, LLM trap tables, zero-asset boot, clean-restart hygiene, `.glb` upgrade paths, and playtest scenarios.
+- **Game Blueprints & Shared Patterns (v2.6–v2.8)**: 8 reusable cross-game mechanics modules (`references/patterns/`, including `game-loop-workflow.md` for open-ended original game prompts) and **15 vertical-slice game blueprints** (`references/blueprints/INDEX.md`) covering Snake, Classic & Ninja Platformers, Run-and-Gun Boss Rush, Metroidvania, Horde Survival, Chess (with perft vectors), Tower Defense, RTS vertical slice, 3D Endless Runner, 3D FPS Arena, 3D Voxel Sandbox, Brick Breaker, One-Button Flyer, Falling-Block Puzzle, and Paddle Duel — each with explicit scope contracts, LLM trap tables, zero-asset boot, clean-restart hygiene, `.glb` upgrade paths, and playtest scenarios.
+- **Headless Testing, CI & Export Guides (v2.8)**: Exit-code-safe `SceneTree` test runner, headless smoke/soak recipes, Web COOP/COEP & Android 4.8 export guide, curated MIT addons table (`references/ecosystem-addons.md`), UI I18n (`tr()`, `TranslationServer`), and GitHub Actions CI (`.github/workflows/ci.yml`).
 - **Godot MCP Integration**: Includes a bundled zero-dependency **Godot 4.8 MCP server + GDScript EditorPlugin & Runtime Bridge** (`godot-mcp/`, 65 tools, `full`/`compact` mode, live `Logger` error capture, `InputEventAction` injection, `userArgs`) and also supports external MCP servers (`tugcantopaloglu/godot-mcp`, `IvanMurzak/Godot-MCP`).
 
 ### 🧭 Version Coverage
@@ -41,6 +42,7 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
 ## 📂 Repository Structure
 
 ```
+├── .github/workflows/ci.yml     # Automated doc validator & godot-mcp unit test CI
 ├── SKILL.md                     # Main router and operational manual for AI agents
 ├── MANIFEST.md                  # Bundle manifest, MCP compatibility, and changelog
 ├── README.md                    # Repository overview and setup instructions
@@ -55,13 +57,16 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
     ├── scenes-and-nodes.md      # SceneTree, node hierarchy, spawning, and event buses
     ├── tscn-and-project-files.md # Safe .tscn, .tres, .uid, and project.godot editing
     ├── physics-2d-3d.md         # 2D & 3D character movement, hitboxes, and physics
-    ├── ui.md                    # Responsive UI, controls, themes, focus, and UI sounds
+    ├── ui.md                    # Responsive UI, controls, themes, focus, UI sounds, and I18n
     ├── animation.md             # AnimationTree, state machines, tweens, and Trail3D
     ├── audio.md                 # Sound effects, buses, randomizers, and music crossfades
     ├── shaders.md               # Shader uniforms, screen textures, and 2D/3D effects
     ├── networking.md            # High-level multiplayer, RPCs, and HTTP
+    ├── testing-and-ci.md        # Exit-code-safe headless runner, smoke tests, and CI
+    ├── export-and-release.md    # Pre-export hygiene, CLI export, Web COOP/COEP, Android 4.8
+    ├── ecosystem-addons.md      # Curated MIT Godot 4 addons (zero-dependency first)
     ├── godot-mcp-tools.md       # MCP ecosystem, tool discovery, and autonomous operations
-    ├── patterns/                # 7 reusable cross-game mechanics modules
+    ├── patterns/                # 8 reusable cross-game mechanics & workflow modules
     └── blueprints/              # INDEX.md router + 15 vertical-slice game blueprints
 └── tests/
     ├── validate-docs.mjs        # Frontmatter, link, companion & section contract checker
@@ -74,6 +79,12 @@ Recipes are current through **Godot 4.8** (spot-checked against a Godot 4.8 stab
 
 ### Standalone Skill (Zero Setup Required)
 You can use this skill immediately with **Antigravity IDE, Claude Code, Cursor, Codex, Hermes Agent, or ChatGPT** simply by adding this repository or `SKILL.md` to your agent's knowledge/skills directory. The agent will read rules and on-demand references to generate precise, error-free Godot 4 code.
+
+To make your agent trigger this skill automatically on every Godot task, add this one-liner to your project's `AGENTS.md` (`CLAUDE.md` for Claude Code, `GEMINI.md` for Gemini CLI):
+
+```text
+For any Godot 4 task, load the `godot-4-development` skill first (and `references/blueprints/INDEX.md` when building a complete game).
+```
 
 ---
 

@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.7  
+**Version:** 2.8  
 **Updated:** 2026-12-27  
 **Target Engine:** Godot Engine 4.x (4.0–4.8, GDScript 2.0 / .NET 10+ on 4.8; blueprints floor 4.3+)
 
@@ -13,13 +13,17 @@
 - `references/scenes-and-nodes.md` — Node architecture, scene trees, "Call Down, Signal Up" rule, lifecycle, Signal Bus, safe spawning, and threaded scene loading.
 - `references/tscn-and-project-files.md` — Safe text editing rules for `.tscn`, `.tres`, `.uid`, `project.godot`, `InputMap`, standard project layout, and headless verification commands.
 - `references/physics-2d-3d.md` — 2D/3D physics simulation (`CharacterBody`), movement, collisions, raycasts, hitboxes, navigation, and the 4.6+ Jolt default.
-- `references/ui.md` — Godot 4 UI system, Containers, Anchor Presets, Size Flags, themes, focus navigation, 4.8 theme sound items, and 4.8 UI notes.
+- `references/ui.md` — Godot 4 UI system, Containers, Anchor Presets, Size Flags, themes, focus navigation, 4.8 theme sound items, 4.8 UI notes, and I18n (`tr()`, `TranslationServer`).
 - `references/animation.md` — `AnimationPlayer`, `AnimationTree` (StateMachine/BlendTree), SpriteFrames, `Tween` recipes, `Trail3D`, and the reworked 4.6+ IK.
 - `references/audio.md` — Audio system, audio buses, `AudioStreamRandomizer`, polyphony, pooled SFX, music crossfades, and 4.8 UI/Web audio notes.
 - `references/shaders.md` — 2D (`canvas_item`) and 3D (`spatial`) shaders, uniforms, screen-reading textures, instance uniforms, and practical effects.
 - `references/networking.md` — High-level multiplayer, scene synchronization, annotated RPCs, authority notes, and HTTP integration.
+- `.github/workflows/ci.yml` — GitHub Actions CI running doc/frontmatter/link validation and bundled `godot-mcp` unit tests on push and pull requests.
+- `references/testing-and-ci.md` — Exit-code-safe `SceneTree` headless runner, smoke/soak checks, GUT/gdUnit4 CLI commands, and Godot 4.8 CI template.
+- `references/export-and-release.md` — Pre-export hygiene (stripping MCP bridge), headless CLI export, Web COOP/COEP & audio pitfalls, Android 4.8, and ship checklist.
+- `references/ecosystem-addons.md` — Curated MIT Godot 4 addons (zero-dependency default; safe adoption checklist).
 - `references/godot-mcp-tools.md` — Operational manual for Godot MCP servers (bundled `godot-mcp/` + external ecosystem, discovery, headless/editor bridge/runtime, security, and playtesting).
-- `references/patterns/` — 7 reusable cross-game mechanics modules (`game-shell`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).
+- `references/patterns/` — 8 reusable cross-game mechanics & workflow modules (`game-shell`, `game-loop-workflow`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).
 - `references/blueprints/` — `INDEX.md` router + 15 vertical-slice game blueprints (MVP: `snake`, `platformer-2d`, `horde-survival`, `endless-runner-3d`, `chess`; Wave 2: `tower-defense`, `run-and-gun-boss-rush`, `metroidvania`, `fps-arena-3d`, `brick-breaker`, `one-button-flyer`; Wave 3: `rts-vertical-slice`, `voxel-sandbox-3d`, `falling-block-puzzle`, `paddle-duel`).
 - `tests/validate-docs.mjs` — Automated frontmatter, companion path, section contract, line budget, and markdown link validator.
 - `tests/eval-suite.md` — Standardized A/B benchmark prompts and scoring rubric for cross-agent game-generation testing.
@@ -55,6 +59,13 @@ This bundle is designed to operate resiliently across multiple Godot MCP environ
 ---
 
 ## Changelog
+
+### 2.8 — 2026-12-27
+- **CI & verification guides:** added `.github/workflows/ci.yml` (runs `tests/validate-docs.mjs` + `godot-mcp` tests) and `references/testing-and-ci.md` (exit-code-safe `SceneTree` runner verified live on Godot 4.8-stable, smoke/soak checks, GUT/gdUnit4, and Godot 4.8 GitHub Actions template).
+- **Export & ecosystem guides:** added `references/export-and-release.md` (pre-export MCP cleanup, CLI export, Web COOP/COEP & audio autoplay, Android 4.8, itch.io/Steam checklist) and `references/ecosystem-addons.md` (15 curated MIT Godot 4 addons with zero-dependency-first policy).
+- **Open-ended game workflow:** added `references/patterns/game-loop-workflow.md` (one-round clarification, one-page brief, iterative pass budgets, exploit testing, and honest handover card) and routed it from `SKILL.md` and `references/blueprints/INDEX.md`.
+- **Godot 4.8 & I18n updates:** added `CanvasItem` Game-view manipulation (`GH-122510`), 2D Information & Frame Time panels (`GH-122848`), `ScenePaint2DEditor` API (`GH-119052`), `OS.RenderingDriver` deprecation (`GH-121465`), and inspector deprecation warnings (`GH-121364`) to `SKILL.md`; added I18n (`tr()`, `TranslationServer`, placeholder formatting, +30% expansion testing) to `references/ui.md`; added 1-line `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` onboarding snippet to `README.md`.
+- **Validator expanded:** `tests/validate-docs.mjs` now checks `.github/workflows/ci.yml`, every `references/*.md` topic guide, and `INDEX.md` coverage of every pattern file.
 
 ### 2.7 — 2026-12-27
 - **Wave 2 & Wave 3 blueprints (10 added — 15 total):** `tower-defense`, `run-and-gun-boss-rush`, `metroidvania` (reuses `precision-mobility`), `fps-arena-3d`, `brick-breaker`, `one-button-flyer`, `rts-vertical-slice`, `voxel-sandbox-3d`, `falling-block-puzzle` (with IP/trade-dress note), and `paddle-duel`.
