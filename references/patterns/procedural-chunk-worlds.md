@@ -37,7 +37,7 @@ Test `-1`, `-16`, `-17`, `0`, `15`, `16` explicitly!
 Emit a quad (2 triangles) for face direction `d` **only if** the neighbor cell `(x, y, z) + d` is air/transparent (or different opacity rule):
 - For faces at local chunk boundaries (`lx == 0`, `lx == SX-1`, `lz == 0`, `lz == SZ-1`), query the **neighbor chunk** if loaded; treat unloaded borders cleanly (default skip/cull or solid) so chunk seams do not show gaps or excess faces.
 - **When editing a block on a chunk border**, mark **both** the edited chunk **and** the adjacent chunk(s) dirty (`lx == 0` -> rebuild `cx - 1`, `lx == SX - 1` -> rebuild `cx + 1`, etc.)!
-- Check triangle **winding order** consistently (counter-clockwise for Godot `ArrayMesh` front faces) and supply explicit face normals + UVs (atlas tile inset by ~0.002 UV to avoid texture bleeding).
+- Check triangle **winding order** consistently — Godot `ArrayMesh` front faces are **CLOCKWISE (CW)** when viewed from outside the block (confirmed on Godot 4.8 `BoxMesh`/`SurfaceTool`, opposite to OpenGL's CCW default!). Verify one face per direction with a screenshot before meshing all chunks, and supply explicit face normals + UVs (atlas tile inset by ~0.002 UV to avoid texture bleeding).
 - Skip building `ConcavePolygonShape3D` / `ArrayMesh` surfaces when vertex count is 0 (empty chunk).
 
 ## 4. Voxel Raycast (3D DDA)

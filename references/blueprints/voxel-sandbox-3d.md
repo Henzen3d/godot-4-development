@@ -12,7 +12,7 @@ Archetype inspired by editable block-building worlds (*Minecraft*-style core loo
 
 ## 0. Scope Contract, Non-Goals & Definition of Done
 
-- **Milestone M1 (Editable World Core):** Finite chunk grid (e.g., `5 × 5` chunks of `16 × 32 × 16` = `80 × 32 × 80` blocks) seeded with gentle heightmap hills + grass/dirt/stone/wood/leaves/glass palette (6 block types), first-person controller (walk, jump, fly toggle optional), **3D DDA voxel raycast** with crisp block wireframe highlight, Left-Click break, Right-Click place (preventing placing inside player AABB!), hotbar (`1–6` + scroll), pause releasing mouse, clean restart.
+- **Milestone M1 (Editable World Core):** Finite chunk grid centered on origin (`5 × 5` chunks: `cx, cz ∈ [-2, +2]` of `16 × 32 × 16` = `80 × 32 × 80` blocks, so negative world coordinates like `x = -1, z = -16` exist!) seeded with gentle heightmap hills + `GRASS`, `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` palette (6 solid block types; translucent `GLASS` optional on a separate surface in M2), first-person controller (walk, jump, fly toggle optional), **3D DDA voxel raycast** with crisp block wireframe highlight, Left-Click break, Right-Click place (preventing placing inside player AABB!), hotbar (`1–6` + scroll), pause releasing mouse, clean restart.
 - **Milestone M2 (Persistence & Polish — After M1):** Save/load modified block deltas per seed, subtle baked vertex Ambient Occlusion (AO) on corners, break/place particles + audio.
 - **Non-goals:** Mobs/survival combat, crafting tables, redstone/circuits, dynamic flood-fill lighting engine, infinite multiplayer servers.
 - **Definition of Done:**
@@ -53,7 +53,7 @@ Main (Node3D)                         # GameState, seed, mouse capture, delta sa
 ### Block Registry & Terrain
 
 - Block ID `0` = `AIR` (non-solid, transparent).
-- IDs `1..6`: `GRASS` (distinct top/side/bottom atlas tile!), `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` (or `GLASS` as translucent on separate surface).
+- IDs `1..6`: `GRASS` (distinct top/side/bottom atlas tile!), `DIRT`, `STONE`, `WOOD`, `BRICK`, `SAND` (optional translucent `GLASS` on a separate surface in M2).
 - Generate deterministic terrain with `FastNoiseLite` seeded from `--seed=N` (built into Godot 4 — zero external libs!).
 - Spawn player **above** `get_surface_height(spawn_x, spawn_z) + 2` after the center chunk collision mesh is built (never spawn inside solid terrain or falling into void!).
 
@@ -73,7 +73,7 @@ if block_aabb.intersects(player_aabb):
 |---|---|---|
 | Freezing / 1 FPS on startup | Instantiating a `MeshInstance3D` per voxel | Follow `procedural-chunk-worlds.md`: flat `PackedByteArray` + culled `ArrayMesh` per chunk |
 | Seams/holes after breaking block on chunk edge | Rebuilding only the edited chunk | When `lx == 0` / `lx == SX-1` / `lz == 0` / `lz == SZ-1`, also mark the neighbor chunk dirty! |
-| Inverted / invisible faces (inside-out cube) | Wrong triangle winding order in `ArrayMesh` | Verify CCW winding relative to outward face normal (cross-check in editor or screenshot!) |
+| Inverted / invisible faces (inside-out cube) | Wrong triangle winding order in `ArrayMesh` | Godot front faces are **CLOCKWISE (CW)** when viewed from outside the block (not CCW!); verify one face per direction with a screenshot before meshing all chunks |
 | Wrong blocks break at negative X/Z coords | Using `/` and `%` instead of `floori()` / `posmod()` | Use helpers from `procedural-chunk-worlds.md` |
 | Texture bleeding lines around cube edges | Raw atlas UV `[0, 1]` sampling neighbor pixel | Inset tile UVs by ~0.002–0.005 (and disable mipmap bleed or use nearest filter + padding) |
 | Player falls through floor on frame 1 | Player spawns before chunk `ConcavePolygonShape3D` exists | Build initial center chunk mesh + collider synchronously *before* enabling player gravity |
@@ -109,6 +109,6 @@ if block_aabb.intersects(player_aabb):
    - Assert `world_to_chunk` / `world_to_local` on `-1`, `-16`, `-17`, `0`, `15`, `16`.
    - Break a block at `(0, 10, 0)` (chunk boundary) → assert both chunk `(0, 0)` and `(-1, 0)` remesh cleanly with no empty crash.
 2. **Runtime / MCP playtest:**
-   - Launch with `--autostart --seed=42`. Verify `chunk_count == 25`, `node_count < 200` (proves data-driven meshing!), player grounded on terrain (not falling below `Y = -5`).
+   - Launch with `--autostart --seed=42`. Verify `chunk_count == 25`, `node_count < 150` (proves data-driven meshing!), player grounded on terrain (not falling below `Y = -5`).
    - Break targeted block → verify `edits_count` increments; attempt to place block inside player AABB → rejected.
    - Verify Pause releases mouse capture; capture screenshots showing hills, block highlight, and edited voxel seam.
