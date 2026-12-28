@@ -1,8 +1,12 @@
 ---
 name: godot-4-development
-description: Operational specialist for Godot Engine 4.x for AI coding agents and developers. Use for creating, editing, debugging, testing, running, inspecting, and iterating Godot 4.x projects — including building complete 2D/3D games from genre blueprints (Snake, platformers, boss rush, Metroidvania, chess, tower defense, RTS, horde survival, voxel sandbox, endless runner, FPS arena) — with typed GDScript 2.0, scenes, Nodes, Resources, InputMap, signals, physics, UI, animation, audio, shaders, networking, export, and MCP automation. Prioritize inspecting the actual project, using active MCP tools, and verifiable validation before declaring success.
-compatibility: AI Agents (Antigravity, Claude Code, Cursor, Codex, Hermes) + Godot 4.x + Bundled godot-mcp/ (or tugcantopaloglu/godot-mcp, IvanMurzak/Godot-MCP).
+description: "Build, debug, and test Godot Engine 4.x games (4.3–4.8, GDScript 2.0) with AI coding agents. Use whenever the user wants to make a game in Godot, works with .gd/.tscn/.tres/project.godot files, or asks for Godot MCP automation. Includes 15 game blueprints (snake, platformer, boss rush, metroidvania, horde survival, chess, tower defense, RTS, endless runner 3D, FPS arena, voxel sandbox, brick breaker, one-button flyer, falling-block puzzle, paddle duel), 8 reusable patterns, engine guides (physics, UI/I18n, animation, audio, shaders, networking, testing/CI, export), and a zero-dependency 65-tool Godot MCP server."
+compatibility: "AI coding agents (Claude Code, Codex, Cursor, Antigravity, Gemini CLI, VS Code Copilot, Hermes) + Godot 4.x (blueprints 4.3+, MCP runtime bridge 4.5+, tested on 4.8-stable)."
 license: MIT
+metadata:
+  author: Henzen3d
+  version: "2.11.0"
+  repository: https://github.com/Henzen3d/godot-4-development
 ---
 
 # Godot 4.x Development

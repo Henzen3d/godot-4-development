@@ -84,12 +84,17 @@ var _tcp_server: TCPServer = TCPServer.new()
 var _clients: Array[Dictionary] = []
 var _port: int = DEFAULT_PORT
 var _logger: _BridgeLogger = null
+var _auth_token: String = ""
 
 
 func _ready() -> void:
+	# Never open the remote eval port in exported release builds.
+	if not OS.is_debug_build():
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_logger = _BridgeLogger.new(MAX_LOGS)
 	OS.add_logger(_logger)
+	_auth_token = OS.get_environment("GODOT_MCP_TOKEN").strip_edges()
 
 	var env_port: String = OS.get_environment("GODOT_MCP_RUNTIME_PORT")
 	if env_port.is_valid_int():
@@ -132,6 +137,9 @@ func _process(_delta: float) -> void:
 	while _tcp_server.is_connection_available():
 		var peer: StreamPeerTCP = _tcp_server.take_connection()
 		if peer != null:
+			if _clients.size() >= JsonRpc.MAX_CLIENTS:
+				peer.disconnect_from_host()
+				continue
 			_clients.append({"peer": peer, "buffer": ""})
 
 	var alive: Array[Dictionary] = []
@@ -142,19 +150,30 @@ func _process(_delta: float) -> void:
 		if status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE:
 			continue
 
+		var disconnect_client: bool = false
 		var available: int = peer.get_available_bytes()
 		if available > 0:
 			var chunk: String = peer.get_utf8_string(available)
 			var buf: String = str(client["buffer"]) + chunk
+			if buf.length() > JsonRpc.MAX_BUFFER_BYTES:
+				peer.disconnect_from_host()
+				continue
 			while buf.contains("\n"):
 				var idx: int = buf.find("\n")
 				var line: String = buf.substr(0, idx).strip_edges()
 				buf = buf.substr(idx + 1)
-				if not line.is_empty():
-					_handle_line(peer, line)
+				if line.is_empty():
+					continue
+				# NDJSON only: immediately drop HTTP or non-JSON traffic (e.g., browser cross-origin POST).
+				if not line.begins_with("{"):
+					peer.disconnect_from_host()
+					disconnect_client = true
+					break
+				_handle_line(peer, line)
 			client["buffer"] = buf
 
-		alive.append(client)
+		if not disconnect_client:
+			alive.append(client)
 
 	_clients = alive
 
@@ -167,6 +186,9 @@ func _handle_line(peer: StreamPeerTCP, line: String) -> void:
 
 	var req: Dictionary = parser.data
 	var req_id: Variant = req.get("id", null)
+	if not JsonRpc.tokens_match(_auth_token, str(req.get("token", ""))):
+		JsonRpc.send_error(peer, req_id, -32000, "Unauthorized: invalid or missing GODOT_MCP_TOKEN.")
+		return
 	var method: String = str(req.get("method", ""))
 	var params: Dictionary = req.get("params", {}) if req.get("params", null) is Dictionary else {}
 
@@ -340,6 +362,9 @@ func _cmd_inject_input(peer: StreamPeerTCP, req_id: Variant, params: Dictionary)
 
 func _cmd_screenshot(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
 	var output_path: String = str(params.get("outputPath", "user://mcp_game_screenshot.png"))
+	if not JsonRpc.is_safe_output_path(output_path):
+		JsonRpc.send_error(peer, req_id, -32602, "Invalid outputPath: must be a .png path under user:// or res:// with no '..' segments.")
+		return
 	var img: Image = get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
 		JsonRpc.send_error(peer, req_id, -32003, "Failed to capture viewport image.")

@@ -1,0 +1,16 @@
+name: Feature / Blueprint request
+description: Suggest a new game blueprint, shared pattern, Godot 4.x note, or MCP improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the genre archetype, pattern, or capability and why it helps AI + Godot 4 development.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Suggested vertical-slice scope & key LLM traps
+      description: Optional — list core loop, non-goals, and classic bugs AI agents hit.

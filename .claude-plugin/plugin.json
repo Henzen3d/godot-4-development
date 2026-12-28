@@ -1,0 +1,16 @@
+{
+  "name": "godot-4-development",
+  "version": "2.11.0",
+  "description": "Build Godot 4.x games with AI coding agents: 15 game blueprints, 8 reusable patterns, and a zero-dependency MCP server.",
+  "author": { "name": "Henzen3d", "url": "https://github.com/Henzen3d" },
+  "repository": "https://github.com/Henzen3d/godot-4-development",
+  "license": "MIT",
+  "keywords": ["godot", "godot4", "gdscript", "gamedev", "mcp", "agent-skill"],
+  "mcpServers": {
+    "godot": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/godot-mcp/src/server.mjs"],
+      "env": { "GODOT_MCP_TOOL_MODE": "compact" }
+    }
+  }
+}

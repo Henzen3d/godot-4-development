@@ -5,7 +5,7 @@ import { invokeTool, listTools } from './tools/index.mjs';
 
 /**
  * Zero-dependency MCP server using JSON-RPC 2.0 over stdio (NDJSON framing).
- * Compatible with Antigravity, Claude Code, Cursor, VS Code Copilot, and Hermes.
+ * Compatible with Claude Code, Codex, Cursor, Antigravity, Gemini CLI, VS Code Copilot, and Hermes.
  */
 function send(msg) {
   process.stdout.write(JSON.stringify(msg) + '\n');

@@ -1,0 +1,12 @@
+{
+  "name": "henzen3d",
+  "owner": { "name": "Henzen3d" },
+  "description": "Godot 4.x agent skill, game blueprints, and zero-dependency MCP server for AI coding agents.",
+  "plugins": [
+    {
+      "name": "godot-4-development",
+      "source": "./",
+      "description": "Godot 4.x skill, 15 game blueprints, 8 reusable patterns, and zero-dependency MCP server."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussions (questions & showcases)
+    url: https://github.com/Henzen3d/godot-4-development/discussions
+    about: Ask questions, share games built with this skill, or discuss ideas.
+  - name: Security vulnerabilities
+    url: https://github.com/Henzen3d/godot-4-development/security/advisories/new
+    about: Report security issues privately instead of opening a public issue.

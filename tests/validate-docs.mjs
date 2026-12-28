@@ -14,13 +14,32 @@ function parseFrontmatter(content) {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
   if (!match) return null;
   const data = {};
-  for (const rawLine of match[1].split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const colon = line.indexOf(':');
+  const lines = match[1].split(/\r?\n/);
+  let currentKey = null;
+  for (const rawLine of lines) {
+    if (!rawLine.trim() || rawLine.trim().startsWith('#')) continue;
+    if (/^\s+/.test(rawLine) && currentKey) {
+      if (typeof data[currentKey] !== 'object' || Array.isArray(data[currentKey])) {
+        data[currentKey] = {};
+      }
+      const subColon = rawLine.trim().indexOf(':');
+      if (subColon !== -1) {
+        const sk = rawLine.trim().slice(0, subColon).trim();
+        const sv = rawLine.trim().slice(subColon + 1).trim().replace(/^["']|["']$/g, '');
+        data[currentKey][sk] = sv;
+      }
+      continue;
+    }
+    const colon = rawLine.indexOf(':');
     if (colon === -1) continue;
-    const key = line.slice(0, colon).trim();
-    let val = line.slice(colon + 1).trim();
+    const key = rawLine.slice(0, colon).trim();
+    let val = rawLine.slice(colon + 1).trim();
+    if (val === '') {
+      data[key] = {};
+      currentKey = key;
+      continue;
+    }
+    currentKey = null;
     if (val.startsWith('[') && val.endsWith(']')) {
       val = val
         .slice(1, -1)
@@ -37,7 +56,6 @@ function parseFrontmatter(content) {
 
 function checkMarkdownLinks(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  // Strip fenced code blocks so example snippets are not checked as links
   const withoutCode = content.replace(/```[\s\S]*?```/g, '');
   const re = /\[[^\]]*\]\(([^)]+)\)/g;
   let m;
@@ -63,6 +81,28 @@ function checkBacktickRefs(filePath) {
   }
 }
 
+// 0. Validate SKILL.md frontmatter against Agent Skills spec limits
+const skillPath = path.join(REPO_ROOT, 'SKILL.md');
+const skillFm = parseFrontmatter(fs.readFileSync(skillPath, 'utf8'));
+if (!skillFm) {
+  errors.push('Missing YAML frontmatter in SKILL.md');
+} else {
+  if (!/^[a-z0-9-]+$/.test(String(skillFm.name || '')) || String(skillFm.name).length > 64) {
+    errors.push(`Invalid SKILL.md name "${skillFm.name}" (must match ^[a-z0-9-]+$, <=64 chars)`);
+  }
+  const descLen = String(skillFm.description || '').length;
+  if (descLen === 0 || descLen > 1024) {
+    errors.push(`SKILL.md description length ${descLen} out of bounds (1..1024)`);
+  }
+  const compatLen = String(skillFm.compatibility || '').length;
+  if (compatLen > 500) {
+    errors.push(`SKILL.md compatibility length ${compatLen} exceeds 500 chars`);
+  }
+  if (!skillFm.license) {
+    errors.push('Missing license in SKILL.md frontmatter');
+  }
+}
+
 // 1. Validate patterns
 const indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
 const patternFiles = fs.readdirSync(PATTERNS_DIR).filter((f) => f.endsWith('.md')).sort();
@@ -78,7 +118,7 @@ for (const file of patternFiles) {
   for (const key of ['pattern', 'engine_min', 'tested_with']) {
     if (!fm[key]) errors.push(`Missing frontmatter key "${key}" in references/patterns/${file}`);
   }
-  if (!indexContent.includes(`(${`../patterns/${file}`})`)) {
+  if (!indexContent.includes(`(../patterns/${file})`)) {
     errors.push(`Pattern ${file} is not linked in references/blueprints/INDEX.md`);
   }
   checkMarkdownLinks(full);
@@ -92,7 +132,6 @@ const blueprintFiles = fs
   .sort();
 
 if (blueprintFiles.length === 0) errors.push('No blueprint files found in references/blueprints/');
-
 for (const file of blueprintFiles) {
   const full = path.join(BLUEPRINTS_DIR, file);
   const content = fs.readFileSync(full, 'utf8');
@@ -131,22 +170,58 @@ for (const file of blueprintFiles) {
   checkBacktickRefs(full);
 }
 
-// 3. Validate top-level docs, CI workflow, and all topic reference guides
-const ciPath = path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
-if (!fs.existsSync(ciPath)) {
-  errors.push('Missing CI workflow: .github/workflows/ci.yml');
+// 3. Validate JSON examples & manifests (no hardcoded personal machine paths!)
+const jsonFiles = [
+  '.claude-plugin/plugin.json',
+  '.claude-plugin/marketplace.json',
+  'godot-mcp/package.json',
+  'godot-mcp/examples/mcp-config.full.json',
+  'godot-mcp/examples/mcp-config.compact.json',
+  'godot-mcp/examples/mcp-config.windows.json',
+];
+const forbiddenPathRe = /(d:\/Projetos|D:\\\\Projetos|J:\\\\Arquivos|J:\\\\Nicolas|C:\\\\Users\\\\fixbn)/i;
+for (const rel of jsonFiles) {
+  const full = path.join(REPO_ROOT, rel);
+  if (!fs.existsSync(full)) {
+    errors.push(`Missing required JSON file: ${rel}`);
+    continue;
+  }
+  const raw = fs.readFileSync(full, 'utf8');
+  try {
+    JSON.parse(raw);
+  } catch (err) {
+    errors.push(`Invalid JSON in ${rel}: ${err.message}`);
+  }
+  if (forbiddenPathRe.test(raw)) {
+    errors.push(`Hardcoded local machine path found in ${rel}`);
+  }
+}
+
+const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'godot-mcp/package.json'), 'utf8'));
+for (const key of ['repository', 'homepage', 'bugs', 'author', 'keywords']) {
+  if (!pkg[key]) errors.push(`godot-mcp/package.json missing metadata key "${key}"`);
+}
+
+// 4. Validate top-level docs, CI workflow, and all topic reference guides
+for (const required of ['.github/workflows/ci.yml', 'SECURITY.md', 'CHANGELOG.md', 'CONTRIBUTING.md']) {
+  if (!fs.existsSync(path.join(REPO_ROOT, required))) {
+    errors.push(`Missing required file: ${required}`);
+  }
 }
 
 const refsDir = path.join(REPO_ROOT, 'references');
-const topicGuideFiles = fs
-  .readdirSync(refsDir)
-  .filter((f) => f.endsWith('.md'))
-  .sort();
+const topicGuideFiles = fs.readdirSync(refsDir).filter((f) => f.endsWith('.md')).sort();
 
 const docsToCheck = [
   'SKILL.md',
   'README.md',
   'MANIFEST.md',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  'CHANGELOG.md',
+  'godot-mcp/README.md',
+  'godot-mcp/README.pt-BR.md',
+  'godot-mcp/addons/godot_mcp_bridge/README.md',
   'references/blueprints/INDEX.md',
   ...topicGuideFiles.map((f) => `references/${f}`),
 ];
@@ -165,5 +240,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `DOC VALIDATION PASSED: ${topicGuideFiles.length} topic guides, ${patternFiles.length} patterns, ${blueprintFiles.length} blueprints, CI workflow present, all links & frontmatter valid.`
+  `DOC VALIDATION PASSED: ${topicGuideFiles.length} topic guides, ${patternFiles.length} patterns, ${blueprintFiles.length} blueprints, ${jsonFiles.length} JSON manifests/examples, SKILL frontmatter & all links valid.`
 );

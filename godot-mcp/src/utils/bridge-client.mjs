@@ -11,7 +11,9 @@ export function callBridge({ host, port, method, params = {}, timeoutMs = undefi
   const cfg = getConfig();
   const effectiveTimeout = timeoutMs ?? cfg.bridgeTimeoutMs;
   const id = nextRequestId++;
-  const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
+  const reqObj = { jsonrpc: '2.0', id, method, params };
+  if (cfg.authToken) reqObj.token = cfg.authToken;
+  const payload = JSON.stringify(reqObj) + '\n';
 
   return new Promise((resolve, reject) => {
     const socket = net.createConnection({ host, port });

@@ -2,7 +2,36 @@
 class_name McpJsonRpcPeer
 extends RefCounted
 
-## Shared NDJSON JSON-RPC 2.0 helpers and Variant <-> JSON codecs for Godot 4.8.
+## Shared NDJSON JSON-RPC 2.0 helpers and Variant <-> JSON codecs for Godot 4.x.
+
+const MAX_BUFFER_BYTES: int = 1048576
+const MAX_CLIENTS: int = 8
+
+
+static func is_safe_output_path(output_path: String) -> bool:
+	var cleaned: String = output_path.strip_edges().replace("\\", "/")
+	if cleaned.is_empty():
+		return false
+	if not (cleaned.begins_with("user://") or cleaned.begins_with("res://")):
+		return false
+	if cleaned.contains(".."):
+		return false
+	if not cleaned.to_lower().ends_with(".png"):
+		return false
+	return true
+
+
+static func tokens_match(expected: String, provided: String) -> bool:
+	if expected.is_empty():
+		return true
+	var a: PackedByteArray = expected.to_utf8_buffer()
+	var b: PackedByteArray = provided.to_utf8_buffer()
+	if a.size() != b.size():
+		return false
+	var diff: int = 0
+	for i: int in range(a.size()):
+		diff |= a[i] ^ b[i]
+	return diff == 0
 
 
 static func decode_variant(value: Variant) -> Variant:

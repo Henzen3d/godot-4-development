@@ -19,11 +19,12 @@ export function getConfig() {
 
   return {
     serverName: 'godot-4-8-mcp',
-    serverVersion: '1.0.0',
+    serverVersion: '2.11.0',
     protocolVersion: '2025-03-26',
     toolMode: mode,
     godotPath: process.env.GODOT_PATH?.trim() || '',
     allowedDirs,
+    authToken: process.env.GODOT_MCP_TOKEN?.trim() || '',
     editorHost: '127.0.0.1',
     editorPort: parsePort(process.env.GODOT_MCP_EDITOR_PORT, 6550),
     runtimeHost: '127.0.0.1',

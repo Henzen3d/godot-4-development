@@ -1,82 +1,122 @@
-# Godot 4.8 MCP (Zero-Dependency Node.js + GDScript EditorPlugin + Runtime Bridge)
+# Godot MCP Server (Zero-Dependency Node.js + GDScript EditorPlugin & Runtime Bridge)
 
-Um servidor **Model Context Protocol (MCP)** completo, leve e **sem dependências externas** (Node.js 20+ puro + addon GDScript 2.0) feito sob medida para desenvolvimento de jogos com IA no **Godot 4.8 padrão (GDScript)** — sem precisar da versão .NET/C#.
+> **[English (Default)](README.md) · [Português (BR)](README.pt-BR.md)**
 
-Ele combina o melhor das duas abordagens:
-- **Camada Headless / Arquivos** (inspirada no `tugcantopaloglu/godot-mcp`): inspeciona/edita `project.godot`, `InputMap`, `.tscn` (sem `load_steps` legado), `.tres`, valida GDScript, coleta diagnósticos, roda testes (GUT/gdUnit4/script) e exporta builds.
-- **Plugin do Editor + Runtime Bridge** (inspirado no `IvanMurzak/Godot-MCP`): addon GDScript 2.0 puro que roda dentro do Godot Editor (`127.0.0.1:6550`) com **Undo/Redo nativo** e dentro do jogo em execução (`127.0.0.1:9090`) com inspeção da `SceneTree` viva, injeção de input, screenshots e `eval`.
-- **Modo Compacto (`GODOT_MCP_TOOL_MODE=compact`)**: expõe apenas 2 ferramentas (`godot_catalog` + `godot_call`) para economizar tokens de contexto.
+A lightweight, **zero-dependency** Model Context Protocol (**MCP**) server (Node.js 20+ + pure GDScript 2.0 addon) for AI-assisted **Godot 4.x** game development — **no `npm install` and no `.NET` SDK required**.
+
+- **Headless / File Layer:** edits `project.godot`, `InputMap`, autoloads, `.tscn` (no deprecated `load_steps`), `.tres`, validates GDScript, runs diagnostics/tests (GUT/gdUnit4/script), and exports builds.
+- **EditorPlugin (`127.0.0.1:6550`) + Runtime Bridge (`127.0.0.1:9090`):** pure GDScript 2.0 addon with **Undo/Redo** in the open editor, live `SceneTree` inspection, `OS.add_logger()` error capture (**Godot 4.5+**), `InputEventAction` injection, screenshots, and single-expression `eval`. Tested on **Godot 4.8-stable**.
+- **Compact Mode (`GODOT_MCP_TOOL_MODE=compact`):** advertises only 2 tools (`godot_catalog` + `godot_call`) to save context tokens.
 
 ---
 
-## Como usar
+## Quick Setup
 
-### 1. Configurar o cliente MCP (Antigravity, Cursor, Claude Code, Hermes, VS Code)
+### Claude Code CLI
+```bash
+claude mcp add godot -e GODOT_PATH="/absolute/path/to/godot" -e GODOT_MCP_TOOL_MODE=compact -- node "/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"
+```
 
-Use um dos arquivos prontos em [examples/](examples/):
+### Generic JSON (`mcpServers` — Cursor, Antigravity, Claude Desktop, etc.)
+See copy-paste templates in [`examples/`](examples/) (`mcp-config.full.json`, `mcp-config.compact.json`, `mcp-config.windows.json`):
 
 ```json
 {
   "mcpServers": {
-    "godot-4-8": {
+    "godot": {
       "command": "node",
-      "args": ["/path/to/godot-4-development/godot-mcp/src/server.mjs"],
+      "args": ["/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"],
       "env": {
-        "GODOT_PATH": "C:\\Caminho\\Para\\Godot_v4.8-stable_win64_console.exe",
-        "GODOT_MCP_TOOL_MODE": "full"
+        "GODOT_PATH": "/absolute/path/to/godot",
+        "GODOT_MCP_TOOL_MODE": "compact"
       }
     }
   }
 }
 ```
 
-> **Dica:** Para economizar tokens de contexto, troque `GODOT_MCP_TOOL_MODE` para `"compact"`. O agente passa a descobrir qualquer tool via `godot_catalog` e executá-la via `godot_call`.
+> **Windows:** point `GODOT_PATH` to `Godot_v4.8-stable_win64_console.exe` (console wrapper prints headless stdout/stderr) and escape backslashes (`\\`) inside JSON.
 
-### 2. Instalar o plugin no seu projeto Godot 4.8
-
-Peça ao agente para chamar `bridge_install` passando o caminho do seu projeto Godot (ex.: `D:\MeusJogos\MeuJogo`), ou copie manualmente `addons/godot_mcp_bridge/` para o seu projeto.
-
-- **Editor Plugin** (`127.0.0.1:6550`): habilitado em `Project > Project Settings > Plugins > Godot MCP Bridge`.
-- **Runtime Bridge** (`127.0.0.1:9090`): registrado como autoload `McpRuntimeBridge`.
-
-Para remover depois antes de publicar o jogo, use `bridge_uninstall`.
-
----
-
-## Variáveis de Ambiente
-
-| Variável | Padrão | Descrição |
-|---|---|---|
-| `GODOT_PATH` | auto-detectado | Caminho para o executável do Godot 4.8 |
-| `GODOT_MCP_TOOL_MODE` | `full` | `full` (todas as tools) ou `compact` (`godot_catalog` + `godot_call`) |
-| `GODOT_MCP_ALLOWED_DIRS` | sem restrição | Lista de pastas permitidas (`;` no Windows, `:` no Linux/macOS) |
-| `GODOT_MCP_EDITOR_PORT` | `6550` | Porta loopback do plugin do editor |
-| `GODOT_MCP_RUNTIME_PORT` | `9090` | Porta loopback do runtime bridge |
-| `GODOT_MCP_DEBUG` | `false` | Logs de depuração no `stderr` |
-
----
-
-## Catálogo de Tools (65 operações)
-
-- **Projeto, Autoload, Pastas & InputMap (13):** `godot_detect_info`, `project_list_files`, `project_search`, `project_read_file`, `project_write_file`, `project_edit_file`, `project_get_settings`, `project_set_setting`, `input_map_list`, `input_map_set_action`, `autoload_manage`, `project_create_folder_layout`, `project_rename_file` (preserva `.uid` + atualiza referências)
-- **Cenas, Sinais & Resources (7):** `scene_inspect`, `scene_create`, `scene_add_node`, `scene_remove_node`, `scene_set_node_property`, `signal_connect_in_scene`, `resource_create`
-- **Scripts, LSP, Inteligência, Diagnósticos, Testes & Export (11):** `script_validate`, `gdscript_scaffold`, `gdscript_rename_symbol`, `gdscript_lsp`, `lookup_godot_api` (`ClassDB` ao vivo ou headless), `project_import_assets`, `project_diagnostics`, `project_run_tests`, `capture_movie`, `godot_run_headless_script`, `project_export`
-- **Subsistemas Godot 4.8 (6):** `physics_set_layer_names`, `audio_create_bus_layout`, `audio_list_buses`, `shader_create`, `ui_create_theme` (com suporte a `pressed_sound`/`hover_sound` do Godot 4.8), `animation_inspect`
-- **Bridge & Execução (5):** `bridge_status`, `bridge_install`, `bridge_uninstall`, `project_run`, `project_stop`
-- **Editor ao Vivo — TCP 6550 com Undo/Redo (13):** `editor_get_state`, `editor_get_scene_tree`, `editor_open_scene`, `editor_save_scene`, `editor_add_node`, `editor_remove_node`, `editor_set_property`, `editor_attach_script`, `editor_select_nodes`, `editor_play`, `editor_screenshot_viewport`, `editor_filesystem_scan`, `editor_eval`
-- **Runtime ao Vivo — TCP 9090 (10):** `game_get_state`, `game_get_scene_tree`, `game_get_node`, `game_set_node_property`, `game_call_method`, `game_inject_input`, `game_screenshot`, `game_eval`, `game_get_logs`, `game_control`
-
----
-
-## Testes
-
-```powershell
-cd /path/to/godot-4-development/godot-mcp
-npm test
+### Codex (`~/.codex/config.toml`)
+```toml
+[mcp_servers.godot]
+command = "node"
+args = ["/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"]
+env = { GODOT_PATH = "/absolute/path/to/godot", GODOT_MCP_TOOL_MODE = "compact" }
 ```
 
-## Segurança
+### VS Code (`.vscode/mcp.json`)
+```json
+{
+  "servers": {
+    "godot": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"],
+      "env": {
+        "GODOT_PATH": "/absolute/path/to/godot",
+        "GODOT_MCP_TOOL_MODE": "compact"
+      }
+    }
+  }
+}
+```
 
-- Os servidores TCP do plugin e do runtime escutam **estritamente em `127.0.0.1`**.
-- Todas as operações de arquivo bloqueiam *path traversal* fora de `res://` e respeitam `GODOT_MCP_ALLOWED_DIRS`.
-- Escritas de arquivos são atômicas (via arquivo temporário + rename).
+---
+
+## Installing the Bridge Addon in a Godot Project
+
+Call `bridge_install` with your game's `projectPath`, or copy `addons/godot_mcp_bridge/` into your project manually:
+
+- **Editor Plugin (`127.0.0.1:6550`):** enabled in `Project > Project Settings > Plugins > Godot MCP Bridge` (preserves any other enabled plugins such as GUT or gdUnit4).
+- **Runtime Bridge (`127.0.0.1:9090`):** registered as autoload `McpRuntimeBridge` (requires Godot 4.5+ for `Logger`; automatically disabled in release exports via `OS.is_debug_build()`).
+
+Before shipping your game, call **`bridge_uninstall`** to remove the addon and unregister its autoload.
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `GODOT_PATH` | auto-detected | Absolute path to the Godot executable (console `.exe` on Windows) |
+| `GODOT_MCP_TOOL_MODE` | `full` | `full` (all 65 tools) or `compact` (`godot_catalog` + `godot_call`) |
+| `GODOT_MCP_ALLOWED_DIRS` | unrestricted | Allowed project roots (`;` or `,` on Windows; `:` or `,` on Linux/macOS) |
+| `GODOT_MCP_TOKEN` | empty (disabled) | Optional shared secret required on every bridge JSON-RPC request (set in both Godot and MCP client env) |
+| `GODOT_MCP_EDITOR_PORT` | `6550` | Loopback port for the EditorPlugin |
+| `GODOT_MCP_RUNTIME_PORT` | `9090` | Loopback port for the Runtime Bridge |
+| `GODOT_MCP_BRIDGE_TIMEOUT_MS` | `10000` | Timeout (ms) for loopback bridge RPC calls |
+| `GODOT_MCP_CLI_TIMEOUT_MS` | `60000` | Timeout (ms) for headless Godot CLI invocations |
+| `GODOT_MCP_DEBUG` | `false` | Log debug info to `stderr` (also honors `DEBUG=true`) |
+
+---
+
+## Tool Catalog (65 Operations)
+
+- **Project, Autoload, Layout & InputMap (13):** `godot_detect_info`, `project_list_files`, `project_search`, `project_read_file`, `project_write_file`, `project_edit_file`, `project_get_settings`, `project_set_setting`, `input_map_list`, `input_map_set_action`, `autoload_manage`, `project_create_folder_layout`, `project_rename_file` (preserves `.uid` sidecar + updates refs)
+- **Scenes, Signals & Resources (7):** `scene_inspect`, `scene_create`, `scene_add_node`, `scene_remove_node`, `scene_set_node_property`, `signal_connect_in_scene`, `resource_create`
+- **Scripts, LSP, Diagnostics, Tests & Export (11):** `script_validate`, `gdscript_scaffold`, `gdscript_rename_symbol`, `gdscript_lsp`, `lookup_godot_api` (live `ClassDB` or headless), `project_import_assets`, `project_diagnostics`, `project_run_tests`, `capture_movie`, `godot_run_headless_script`, `project_export`
+- **Godot 4.x Subsystems (6):** `physics_set_layer_names`, `audio_create_bus_layout`, `audio_list_buses`, `shader_create`, `ui_create_theme` (4.8 theme sounds), `animation_inspect`
+- **Bridge & Execution (5):** `bridge_status`, `bridge_install`, `bridge_uninstall`, `project_run` (supports `headless` + `userArgs` after `--`), `project_stop`
+- **Live Editor — TCP 6550 w/ Undo/Redo (13):** `editor_get_state`, `editor_get_scene_tree`, `editor_open_scene`, `editor_save_scene`, `editor_add_node`, `editor_remove_node`, `editor_set_property`, `editor_attach_script`, `editor_select_nodes`, `editor_play`, `editor_screenshot_viewport`, `editor_filesystem_scan`, `editor_eval`
+- **Live Runtime — TCP 9090 (10):** `game_get_state`, `game_get_scene_tree`, `game_get_node`, `game_set_node_property`, `game_call_method`, `game_inject_input`, `game_screenshot`, `game_eval`, `game_get_logs`, `game_control`
+
+---
+
+## Tests
+
+```bash
+npm --prefix godot-mcp test
+```
+
+## Security
+
+- Both TCP servers listen **strictly on `127.0.0.1`**, immediately disconnect non-JSON/HTTP lines (blocking cross-origin browser `POST` requests), cap line buffers at **1 MB** and concurrent clients at **8**.
+- `runtime_bridge.gd` skips startup completely in exported release builds (`OS.is_debug_build()`).
+- Optional shared secret **`GODOT_MCP_TOKEN`** authenticates requests with constant-time comparison (recommended on shared machines).
+- File operations block path traversal outside `res://` and honor `GODOT_MCP_ALLOWED_DIRS`; screenshot paths only allow `.png` files under `user://` or `res://` with no `..` segments.
+- File writes are atomic (temp file + rename). See [`../SECURITY.md`](../SECURITY.md) for reporting details.
+
+## License
+
+[MIT](../LICENSE) · Back to [`godot-4-development`](../README.md)

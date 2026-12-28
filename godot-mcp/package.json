@@ -1,12 +1,31 @@
 {
   "name": "godot-4-8-mcp",
-  "version": "1.0.0",
-  "description": "Zero-dependency Model Context Protocol (MCP) server, GDScript EditorPlugin, and Runtime Bridge for AI-assisted Godot Engine 4.8 (standard) game development.",
+  "version": "2.11.0",
+  "description": "Zero-dependency Godot 4.x MCP server (65 tools), pure GDScript EditorPlugin, and Runtime Bridge for AI game development in Claude Code, Codex, Cursor, and VS Code.",
   "type": "module",
   "license": "MIT",
+  "author": "Henzen3d",
+  "homepage": "https://github.com/Henzen3d/godot-4-development#connecting-godot-mcp-optional",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Henzen3d/godot-4-development.git",
+    "directory": "godot-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/Henzen3d/godot-4-development/issues"
+  },
   "bin": {
     "godot-mcp": "./src/server.mjs"
   },
+  "files": [
+    "src/",
+    "addons/",
+    "examples/",
+    "README.md",
+    "README.pt-BR.md",
+    "LICENSE",
+    "package.json"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },
@@ -17,11 +36,19 @@
   },
   "keywords": [
     "godot",
-    "godot-4-8",
+    "godot4",
+    "godot-mcp",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
     "ai",
+    "ai-game-development",
     "gamedev",
-    "gdscript"
+    "game-development",
+    "gdscript",
+    "claude-code",
+    "codex",
+    "cursor",
+    "agent-skill"
   ]
 }
