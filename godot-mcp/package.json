@@ -1,6 +1,10 @@
 {
-  "name": "godot-4-8-mcp",
-  "version": "2.11.0",
+  "name": "@henzen3d/godot-mcp",
+  "version": "2.11.1",
+  "mcpName": "io.github.Henzen3d/godot-mcp",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Zero-dependency Godot 4.x MCP server (65 tools), pure GDScript EditorPlugin, and Runtime Bridge for AI game development in Claude Code, Codex, Cursor, and VS Code.",
   "type": "module",
   "license": "MIT",

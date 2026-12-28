@@ -175,6 +175,7 @@ const jsonFiles = [
   '.claude-plugin/plugin.json',
   '.claude-plugin/marketplace.json',
   'godot-mcp/package.json',
+  'godot-mcp/server.json',
   'godot-mcp/examples/mcp-config.full.json',
   'godot-mcp/examples/mcp-config.compact.json',
   'godot-mcp/examples/mcp-config.windows.json',
@@ -198,8 +199,19 @@ for (const rel of jsonFiles) {
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'godot-mcp/package.json'), 'utf8'));
-for (const key of ['repository', 'homepage', 'bugs', 'author', 'keywords']) {
+for (const key of ['repository', 'homepage', 'bugs', 'author', 'mcpName', 'keywords']) {
   if (!pkg[key]) errors.push(`godot-mcp/package.json missing metadata key "${key}"`);
+}
+const srv = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'godot-mcp/server.json'), 'utf8'));
+if (srv.name !== pkg.mcpName) {
+  errors.push(`server.json name (${srv.name}) does not match package.json mcpName (${pkg.mcpName})`);
+}
+if (srv.version !== pkg.version) {
+  errors.push(`server.json version (${srv.version}) does not match package.json version (${pkg.version})`);
+}
+const npmPkg = Array.isArray(srv.packages) ? srv.packages.find((p) => p.registryType === 'npm') : null;
+if (!npmPkg || npmPkg.identifier !== pkg.name || npmPkg.version !== pkg.version) {
+  errors.push(`server.json npm package entry does not match package.json name/version (${pkg.name}@${pkg.version})`);
 }
 
 // 4. Validate top-level docs, CI workflow, and all topic reference guides

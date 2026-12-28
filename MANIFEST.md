@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.11.0  
+**Version:** 2.11.1  
 **Updated:** 2026-12-28  
 **Target Engine:** Godot Engine 4.x (skill references 4.0–4.8; blueprints floor 4.3+; bundled MCP runtime bridge 4.5+ for `Logger`, tested on 4.8-stable; `.NET 10+` only for C# builds)
 
@@ -16,7 +16,7 @@
 - `LICENSE` — MIT License.
 - `.claude-plugin/` — `plugin.json` and `marketplace.json` for Claude Code plugin installs.
 - `.github/` — CI workflow (`workflows/ci.yml`), issue templates, and PR template.
-- `godot-mcp/` — Zero-dependency Node.js 20+ MCP server (65 tools, `full`/`compact` modes), `addons/godot_mcp_bridge/` (pure GDScript EditorPlugin `6550` + Runtime Bridge `9090`), `examples/`, `tests/`, `README.md` (EN), `README.pt-BR.md`, and `LICENSE`.
+- `godot-mcp/` — Zero-dependency Node.js 20+ MCP server (`@henzen3d/godot-mcp`, 65 tools, `full`/`compact` modes, `server.json` MCP Registry manifest), `addons/godot_mcp_bridge/` (pure GDScript EditorPlugin `6550` + Runtime Bridge `9090`), `examples/`, `tests/`, `README.md` (EN), `README.pt-BR.md`, and `LICENSE`.
 - `references/` (14 topic guides):
   - `gdscript-4.x.md`, `scenes-and-nodes.md`, `tscn-and-project-files.md`, `physics-2d-3d.md`, `ui.md`, `animation.md`, `audio.md`, `shaders.md`, `networking.md`, `testing-and-ci.md`, `export-and-release.md`, `ecosystem-addons.md`, `assets-starter-kit.md`, `godot-mcp-tools.md`.
 - `references/patterns/` — 8 reusable modules (`game-shell`, `game-loop-workflow`, `grid-logic`, `combat-and-damage`, `spawning-and-difficulty`, `precision-mobility`, `pathfinding-and-navigation`, `procedural-chunk-worlds`).

@@ -52,7 +52,7 @@ test('MCP server works end-to-end in full mode (init, list, scene create/inspect
 
   try {
     const init = await srv.rpc(1, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } });
-    assert.equal(init.result.serverInfo.name, 'godot-4-8-mcp');
+    assert.equal(init.result.serverInfo.name, '@henzen3d/godot-mcp');
 
     const listed = await srv.rpc(2, 'tools/list');
     assert.ok(listed.result.tools.length >= 40, `Expected >=40 tools, got ${listed.result.tools.length}`);

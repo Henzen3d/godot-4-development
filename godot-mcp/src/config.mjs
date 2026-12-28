@@ -18,8 +18,8 @@ export function getConfig() {
     .map((entry) => path.resolve(entry));
 
   return {
-    serverName: 'godot-4-8-mcp',
-    serverVersion: '2.11.0',
+    serverName: '@henzen3d/godot-mcp',
+    serverVersion: '2.11.1',
     protocolVersion: '2025-03-26',
     toolMode: mode,
     godotPath: process.env.GODOT_PATH?.trim() || '',

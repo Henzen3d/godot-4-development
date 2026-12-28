@@ -1,0 +1,48 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Henzen3d/godot-mcp",
+  "description": "Zero-dependency Godot 4.x MCP server (65 tools) with pure GDScript EditorPlugin and Runtime Bridge.",
+  "repository": {
+    "url": "https://github.com/Henzen3d/godot-4-development",
+    "source": "github",
+    "subfolder": "godot-mcp"
+  },
+  "version": "2.11.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@henzen3d/godot-mcp",
+      "version": "2.11.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "GODOT_PATH",
+          "description": "Absolute path to the Godot executable (console .exe on Windows).",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "GODOT_MCP_TOOL_MODE",
+          "description": "full (65 tools) or compact (godot_catalog + godot_call).",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "GODOT_MCP_ALLOWED_DIRS",
+          "description": "Allowed project roots (; or , on Windows; : or , on Unix).",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "GODOT_MCP_TOKEN",
+          "description": "Optional shared secret required on every bridge JSON-RPC request.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

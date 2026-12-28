@@ -1,6 +1,6 @@
-# Godot MCP Server (Zero-Dependency Node.js + GDScript EditorPlugin & Runtime Bridge)
+# `@henzen3d/godot-mcp` (Zero-Dependency Node.js + GDScript EditorPlugin & Runtime Bridge)
 
-> **[English (Default)](README.md) · [Português (BR)](README.pt-BR.md)**
+> **[English (Default)](README.md) · [Português (BR)](README.pt-BR.md)** · Registry manifest: [`server.json`](server.json) (`io.github.Henzen3d/godot-mcp`)
 
 A lightweight, **zero-dependency** Model Context Protocol (**MCP**) server (Node.js 20+ + pure GDScript 2.0 addon) for AI-assisted **Godot 4.x** game development — **no `npm install` and no `.NET` SDK required**.
 

@@ -2,6 +2,10 @@
 
 All notable changes to `godot-4-development` are documented here.
 
+## [2.11.1] — 2026-12-28
+- Renamed bundled MCP package to version-agnostic **`@henzen3d/godot-mcp`** (`publishConfig.access: "public"`, `mcpName: "io.github.Henzen3d/godot-mcp"`), aligned `serverVersion` / `plugin.cfg` / tests to `2.11.1`.
+- Added official MCP Registry manifest `godot-mcp/server.json` (`2025-12-11` schema) and cross-checked `package.json` ↔ `server.json` parity in `tests/validate-docs.mjs`.
+
 ## [2.11.0] — 2026-12-28
 - **Security hardening (`godot-mcp/addons/godot_mcp_bridge/`):**
   - `runtime_bridge.gd` skips startup completely in exported release builds (`if not OS.is_debug_build(): return`).
