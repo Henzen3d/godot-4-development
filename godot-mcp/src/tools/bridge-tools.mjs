@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { getConfig } from '../config.mjs';
 import { assertGodotProject, resolveResPath, toResPath, writeFileAtomic } from '../utils/paths.mjs';
 import { findGodotBinary } from '../utils/godot-cli.mjs';
+import { getOrCreateAuthToken, getTokenFilePath } from '../config.mjs';
 import { pingBridge } from '../utils/bridge-client.mjs';
 import {
   readProjectMetadata,
@@ -143,11 +144,15 @@ export const bridgeTools = [
         );
       }
 
+      // Pre-create the shared local auth token so the Godot editor addon and MCP client match with zero manual setup.
+      getOrCreateAuthToken();
+
       return {
         installed: true,
         copied,
         editorPluginEnabled: enableEditorPlugin,
         runtimeAutoloadRegistered: registerRuntimeAutoload,
+        tokenFile: getTokenFilePath(),
         note: 'If the Godot editor is already open, reload the project or enable "Godot MCP Bridge" in Project > Project Settings > Plugins.',
       };
     },
@@ -231,11 +236,13 @@ export const bridgeTools = [
         args.push('--', ...userArgs.slice(0, 64).map((a) => String(a)));
       }
 
+      const token = getOrCreateAuthToken();
       const child = spawn(godot, args, {
         cwd: root,
         detached: false,
         windowsHide: headless,
         stdio: 'ignore',
+        env: { ...process.env, GODOT_MCP_TOKEN: token },
       });
       await new Promise((resolve, reject) => {
         child.once('spawn', resolve);

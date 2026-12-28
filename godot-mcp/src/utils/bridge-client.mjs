@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { getConfig } from '../config.mjs';
+import { getConfig, getOrCreateAuthToken } from '../config.mjs';
 
 let nextRequestId = 1;
 
@@ -12,7 +12,8 @@ export function callBridge({ host, port, method, params = {}, timeoutMs = undefi
   const effectiveTimeout = timeoutMs ?? cfg.bridgeTimeoutMs;
   const id = nextRequestId++;
   const reqObj = { jsonrpc: '2.0', id, method, params };
-  if (cfg.authToken) reqObj.token = cfg.authToken;
+  const token = cfg.authToken || getOrCreateAuthToken();
+  if (token) reqObj.token = token;
   const payload = JSON.stringify(reqObj) + '\n';
 
   return new Promise((resolve, reject) => {

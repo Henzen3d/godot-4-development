@@ -5,7 +5,7 @@ compatibility: "AI coding agents (Claude Code, Codex, Cursor, Antigravity, Gemin
 license: MIT
 metadata:
   author: Henzen3d
-  version: "2.12.0"
+  version: "2.12.1"
   repository: https://github.com/Henzen3d/godot-4-development
 ---
 

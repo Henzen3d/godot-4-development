@@ -19,12 +19,16 @@ func setup(undo_redo: EditorUndoRedoManager) -> void:
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		return
-	_auth_token = OS.get_environment("GODOT_MCP_TOKEN").strip_edges()
-	if _auth_token.is_empty():
-		if OS.get_environment("GODOT_MCP_ALLOW_EMPTY_TOKEN") == "1":
+	var auth: Dictionary = JsonRpc.resolve_auth_token()
+	_auth_token = str(auth.get("token", ""))
+	match str(auth.get("source", "")):
+		"allow_empty":
 			push_warning("[Godot MCP Bridge] GODOT_MCP_ALLOW_EMPTY_TOKEN=1 — accepting unauthenticated loopback clients.")
-		else:
-			_auth_token = JsonRpc.generate_session_token()
+		"file":
+			print("[Godot MCP Bridge] Loaded shared auth token from %s" % str(auth.get("path", "")))
+		"file_created":
+			print("[Godot MCP Bridge] Created shared auth token at %s" % str(auth.get("path", "")))
+		"ephemeral":
 			print("[Godot MCP Bridge] GODOT_MCP_TOKEN unset — generated session token: %s" % _auth_token)
 	var env_port: String = OS.get_environment("GODOT_MCP_EDITOR_PORT")
 	if env_port.is_valid_int():

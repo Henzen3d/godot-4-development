@@ -2,6 +2,13 @@
 
 All notable changes to `godot-4-development` are documented here.
 
+## [2.12.1] — 2026-12-28
+- **Zero-config automatic bridge auth token:**
+  - When `GODOT_MCP_TOKEN` is unset, both `@henzen3d/godot-mcp` (Node) and `addons/godot_mcp_bridge/` (GDScript) now automatically share a random 128-bit token stored in a user-local file (`%APPDATA%\godot-mcp\token` on Windows, `$XDG_CONFIG_HOME/godot-mcp/token` or `~/.config/godot-mcp/token` on macOS/Linux; override via `GODOT_MCP_TOKEN_FILE`).
+  - Remains **fail-closed** with zero manual environment setup required; `bridge_install` pre-creates the token file (`0600` on Unix) and `project_run` forwards `GODOT_MCP_TOKEN` directly to the spawned Godot process.
+  - Explicit `GODOT_MCP_TOKEN` still takes priority, and `GODOT_MCP_ALLOW_EMPTY_TOKEN=1` remains available as an opt-out.
+- **Version lockstep:** bumped `.claude-plugin/plugin.json`, `godot-mcp/package.json`, `godot-mcp/server.json`, `config.mjs`, `plugin.cfg`, `SKILL.md`, `MANIFEST.md`, `SECURITY.md`, and `CHANGELOG.md` to **`2.12.1`**.
+
 ## [2.12.0] — 2026-12-28
 - **Security hardening (Mistral / Grok / DeepSeek triple audit — verified on Godot 4.8-stable & Node):**
   - **Fail-closed bridge auth:** `runtime_bridge.gd` and `editor_server.gd` now generate a random 128-bit session token via `Crypto` when `GODOT_MCP_TOKEN` is unset (unless explicit opt-in `GODOT_MCP_ALLOW_EMPTY_TOKEN=1`).

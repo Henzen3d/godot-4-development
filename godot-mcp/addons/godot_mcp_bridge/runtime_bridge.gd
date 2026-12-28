@@ -94,12 +94,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_logger = _BridgeLogger.new(MAX_LOGS)
 	OS.add_logger(_logger)
-	_auth_token = OS.get_environment("GODOT_MCP_TOKEN").strip_edges()
-	if _auth_token.is_empty():
-		if OS.get_environment("GODOT_MCP_ALLOW_EMPTY_TOKEN") == "1":
+	var auth: Dictionary = JsonRpc.resolve_auth_token()
+	_auth_token = str(auth.get("token", ""))
+	match str(auth.get("source", "")):
+		"allow_empty":
 			push_warning("[McpRuntimeBridge] GODOT_MCP_ALLOW_EMPTY_TOKEN=1 — accepting unauthenticated loopback clients.")
-		else:
-			_auth_token = JsonRpc.generate_session_token()
+		"file":
+			print("[McpRuntimeBridge] Loaded shared auth token from %s" % str(auth.get("path", "")))
+		"file_created":
+			print("[McpRuntimeBridge] Created shared auth token at %s" % str(auth.get("path", "")))
+		"ephemeral":
 			print("[McpRuntimeBridge] GODOT_MCP_TOKEN unset — generated session token: %s" % _auth_token)
 
 	var env_port: String = OS.get_environment("GODOT_MCP_RUNTIME_PORT")

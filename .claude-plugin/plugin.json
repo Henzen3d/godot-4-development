@@ -1,6 +1,6 @@
 {
   "name": "godot-4-development",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "description": "Build Godot 4.x games with AI coding agents: 15 game blueprints, 8 reusable patterns, and a zero-dependency MCP server.",
   "author": { "name": "Henzen3d", "url": "https://github.com/Henzen3d" },
   "repository": "https://github.com/Henzen3d/godot-4-development",
