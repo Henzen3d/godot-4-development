@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/Henzen3d/godot-4-development/actions/workflows/ci.yml"><img src="https://github.com/Henzen3d/godot-4-development/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Henzen3d/godot-4-development/releases"><img src="https://img.shields.io/github/v/release/Henzen3d/godot-4-development" alt="Release"></a>
+  <a href="https://www.npmjs.com/package/@henzen3d/godot-mcp"><img src="https://img.shields.io/npm/v/@henzen3d/godot-mcp?label=npm" alt="npm"></a>
   <img src="https://img.shields.io/badge/Godot-4.3%2B%20(tested%204.8)-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.3+ (tested on 4.8)">
   <img src="https://img.shields.io/badge/blueprints-15%20%2B%208%20patterns-2ea44f" alt="15 Blueprints + 8 Patterns">
   <img src="https://img.shields.io/badge/MCP-zero--dep%20%7C%20GDScript-blueviolet" alt="Zero-Dependency Godot MCP">
@@ -83,15 +84,30 @@ For **open-ended or original game ideas**, the skill routes to [`game-loop-workf
 The bundled [`godot-mcp/`](godot-mcp/README.md) server (**[PT-BR](godot-mcp/README.pt-BR.md)**) requires **zero `npm install` and no `.NET` SDK**, and exposes **65 tools** (`full` or token-saving `compact` mode: `godot_catalog` + `godot_call`), an undoable **EditorPlugin** (`127.0.0.1:6550`), and a debug-only **Runtime Bridge** (`127.0.0.1:9090`).
 
 ```bash
-# Claude Code CLI
-claude mcp add godot -e GODOT_PATH="/absolute/path/to/godot" -e GODOT_MCP_TOOL_MODE=compact -- node "/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"
+# Claude Code CLI (no clone needed)
+claude mcp add godot -e GODOT_PATH="/absolute/path/to/godot" -e GODOT_MCP_TOOL_MODE=compact -- npx -y @henzen3d/godot-mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "godot": {
+      "command": "npx",
+      "args": ["-y", "@henzen3d/godot-mcp"],
+      "env": {
+        "GODOT_PATH": "/absolute/path/to/godot",
+        "GODOT_MCP_TOOL_MODE": "compact"
+      }
+    }
+  }
+}
 ```
 
 ```toml
 # Codex (~/.codex/config.toml)
 [mcp_servers.godot]
-command = "node"
-args = ["/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"]
+command = "npx"
+args = ["-y", "@henzen3d/godot-mcp"]
 env = { GODOT_PATH = "/absolute/path/to/godot", GODOT_MCP_TOOL_MODE = "compact" }
 ```
 

@@ -12,20 +12,20 @@ A lightweight, **zero-dependency** Model Context Protocol (**MCP**) server (Node
 
 ## Quick Setup
 
-### Claude Code CLI
+### Claude Code CLI (recommended — no clone needed)
 ```bash
-claude mcp add godot -e GODOT_PATH="/absolute/path/to/godot" -e GODOT_MCP_TOOL_MODE=compact -- node "/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"
+claude mcp add godot -e GODOT_PATH="/absolute/path/to/godot" -e GODOT_MCP_TOOL_MODE=compact -- npx -y @henzen3d/godot-mcp
 ```
 
 ### Generic JSON (`mcpServers` — Cursor, Antigravity, Claude Desktop, etc.)
-See copy-paste templates in [`examples/`](examples/) (`mcp-config.full.json`, `mcp-config.compact.json`, `mcp-config.windows.json`):
+See copy-paste local templates in [`examples/`](examples/) (`mcp-config.full.json`, `mcp-config.compact.json`, `mcp-config.windows.json`):
 
 ```json
 {
   "mcpServers": {
     "godot": {
-      "command": "node",
-      "args": ["/absolute/path/to/godot-4-development/godot-mcp/src/server.mjs"],
+      "command": "npx",
+      "args": ["-y", "@henzen3d/godot-mcp"],
       "env": {
         "GODOT_PATH": "/absolute/path/to/godot",
         "GODOT_MCP_TOOL_MODE": "compact"
