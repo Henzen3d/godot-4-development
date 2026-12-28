@@ -62,14 +62,15 @@ const PATTERNS: Array = [
 ]
 ```
 
-- Validate spacing between consecutive obstacle rows as a function of **current speed and jump air time**:
-  `min_row_gap = max(base_gap, current_speed * jump_air_duration * 1.15)`.
+- Validate spacing between consecutive obstacle rows as a function of **current speed and jump air time**, carrying **`last_row_z` across recycled chunks** (at max speed `36 m/s`, `36 * 0.62 * 1.15 = 25.67 m`, which **exceeds** one `20 m` chunk — so never generate rows independently per chunk!):
+  `min_row_gap = maxf(base_gap_m, current_speed * jump_air_duration * 1.15)`.
 
-### Player Kinematics & Fast-Fall
+### Player Kinematics, Slide Collider & Fast-Fall
 
-- Lane transition: `position.x = lerpf(position.x, target_lane * lane_width, 1.0 - exp(-lane_switch_speed * delta))` (frame-rate independent exponential smoothing!).
+- Defaults: `base_gap_m = 12.0`, `lane_switch_speed = 14.0`, `fast_fall_speed = 28.0`, `jump_height = 2.4 m`, `jump_air_duration = 0.62 s` (symmetric `gravity ≈ 49.95 m/s²`, `jump_velocity ≈ 15.48 m/s`).
+- Lane transition: `position.x = lerpf(position.x, target_lane * lane_width, 1.0 - exp(-lane_switch_speed * delta))`.
 - Allow **jump-buffer** (`0.12 s`) and **fast-fall** (pressing `slide` while airborne snaps `velocity.y = -fast_fall_speed` straight into a slide upon landing).
-- On `slide`: reduce `CapsuleShape3D.height` (e.g. `1.8 → 0.9`) and lower its `position.y` offset so feet remain grounded; animate `VisualRoot` tilt/scale independently.
+- **Godot 4.8 `CapsuleShape3D` trap:** default `radius = 0.5` clamps permanently to `0.45` when `height` drops to `0.9`! Use **`stand_radius = 0.4`**, assign `radius` **before** `height`, offset downward (`_col.position.y = _rest_offset.y - (stand_height - h) * 0.5`), and check ceiling clearance before restoring standing height.
 
 ## 3. Game-Specific LLM Traps
 
@@ -77,7 +78,7 @@ const PATTERNS: Array = [
 |---|---|---|
 | Unbeatable wall across all 3 lanes | Independent random spawn per lane | Use authored pattern templates + unit test guaranteeing >= 1 passable option |
 | Player floats far from `Z=0` causing jitter | Moving player infinitely toward `-Z` | Keep player at `Z=0` and scroll pooled track chunks toward `+Z` |
-| Sliding leaves player floating or stuck underground | Scaling `CollisionShape3D` or forgetting `position.y` offset | Adjust `CapsuleShape3D.height` + offset center by `(orig_h - slide_h) * 0.5`; restore on exit/reset |
+| Sliding shrinks capsule permanently or floats player | Default `radius=0.5` clamps to `0.45` at `height=0.9`; positive Y offset lifts bottom | Set `stand_radius = 0.4`, restore `radius` then `height`, offset `y = _rest_offset.y - (stand_height - h) * 0.5`, check ceiling clearance |
 | Obstacle pops visibly at horizon | Track too short or no fog | Keep `6–8` active segments ahead + matching linear/exp `Environment.fog` |
 | Jolt/Godot 3D collision mismatch | Using `4.6+` Jolt defaults with weird scaled static boxes | Never scale collision shapes non-uniformly; use explicit `BoxShape3D.size` |
 | Double crash / coin pickup in 1 frame | Missing pool reset / active flag | Mark obstacle/coin `consumed = true` on trigger; reset in `reset_for_pool()` |

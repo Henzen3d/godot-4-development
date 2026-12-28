@@ -13,7 +13,7 @@ test('bridge client talks NDJSON JSON-RPC 2.0 to a loopback mock server', async 
       if (idx === -1) return;
       const req = JSON.parse(buf.slice(0, idx));
       if (req.method === 'ping') {
-        socket.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { role: 'editor', godotVersion: '4.8-stable' } }) + '\n');
+        socket.write('\n' + JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { role: 'editor', godotVersion: '4.8-stable' } }) + '\n');
       } else if (req.method === 'fail_me') {
         socket.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, error: { code: -32001, message: 'No scene open' } }) + '\n');
       }

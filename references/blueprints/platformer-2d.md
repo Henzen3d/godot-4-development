@@ -57,7 +57,7 @@ Main (Node)                         # Game state, score/coins, lives/HP, level l
 Derive `jump_velocity` and `gravity` from **desired apex height & time to apex** so level gaps remain mathematically solvable:
 
 ```gdscript
-# Compute once from @export targets (e.g., jump_height = 96.0, time_to_apex = 0.36).
+# Compute once from @export targets (e.g., jump_height = 112.0, time_to_apex = 0.36).
 var jump_gravity: float = (2.0 * jump_height) / (time_to_apex * time_to_apex)
 var fall_gravity: float = jump_gravity * fall_gravity_multiplier # e.g. 1.5x snappier fall
 var jump_velocity: float = -jump_gravity * time_to_apex
@@ -80,7 +80,7 @@ var jump_velocity: float = -jump_gravity * time_to_apex
 | Floaty jump feel | Equal upward and downward gravity | Use 1.4–1.7× higher gravity when falling or jump button released |
 | Player gets stuck on seam between flat tiles | Box `CollisionShape2D` catching tile edges | Use `CapsuleShape2D` or slightly rounded corners + consistent tile physics |
 | Flipping `Player.scale.x = -1` breaks raycasts/stomp | Scaling root physics body | Flip only `VisualRoot.scale.x` |
-| Stomp damages player simultaneously | Contact hurtbox fires before stomp check | Require `player.velocity.y > 20` and `player_bottom < enemy_center` for stomp, then bounce + brief grace |
+| Stomp damages player simultaneously | Separate `Hurtbox` / `StompHitbox` callbacks have no guaranteed order | Route both into **one arbiter** `_on_enemy_contact(enemy)` guarded by an immediate `enemy.stomped` flag; stomp when `velocity.y > 20 and player_bottom < enemy_center`, bounce `-420 px/s` + `0.12 s` grace |
 | Enemy walks off ledges / stuck on walls | Missing floor/wall detectors | Add `RayCast2D` ledge probe + `is_on_wall()` flip check |
 | Fall-into-pit softlock | No kill-zone below level bounds | Place a `KillZone` (`Area2D`) below `Camera2D.limit_bottom` triggering damage/respawn |
 
@@ -107,6 +107,7 @@ var jump_velocity: float = -jump_gravity * time_to_apex
 | `jump_height` / `time_to_apex` | `112 px` (~3.5 tiles) / `0.36 s` | Verify all gaps <= 80% max reach |
 | `coyote_time` / `jump_buffer` | `0.11 s` / `0.12 s` | Forgiving feel |
 | `max_fall_speed` | `720 px/s` | Prevents tunneling |
+| Combat defaults | Player `100 HP`, contact `20`, spikes `25`, i-frames `0.8 s` | Enemy `30 HP`, patrol `60 px/s`, stomp `-420 px/s` |
 
 ## 7. Asset Upgrade Path
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { getConfig } from '../config.mjs';
-import { assertGodotProject, writeFileAtomic } from '../utils/paths.mjs';
+import { assertGodotProject, resolveResPath, toResPath, writeFileAtomic } from '../utils/paths.mjs';
 import { findGodotBinary } from '../utils/godot-cli.mjs';
 import { pingBridge } from '../utils/bridge-client.mjs';
 import {
@@ -35,7 +35,40 @@ function serializePackedStringArray(items) {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ADDON_SRC_DIR = path.resolve(__dirname, '..', '..', 'addons', 'godot_mcp_bridge');
 
-let runningGameProcess = null;
+const runningGames = new Map();
+
+function resolveScenePath(root, scenePath) {
+  const abs = resolveResPath(root, scenePath);
+  if (!/\.(tscn|scn)$/i.test(abs)) {
+    throw new Error('scenePath must point to a .tscn or .scn file inside the project.');
+  }
+  return toResPath(root, abs);
+}
+
+async function stopChild(child) {
+  if (!child || child.exitCode !== null) return;
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+      resolve();
+    }, 3000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try { child.kill('SIGTERM'); } catch {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+
+function activeManagedPid() {
+  for (const child of runningGames.values()) {
+    if (child && child.exitCode === null && !child.killed) return child.pid;
+  }
+  return null;
+}
 
 export const bridgeTools = [
   {
@@ -55,7 +88,7 @@ export const bridgeTools = [
       return {
         editor,
         runtime,
-        managedProcessPid: runningGameProcess && !runningGameProcess.killed ? runningGameProcess.pid : null,
+        managedProcessPid: activeManagedPid(),
       };
     },
   },
@@ -74,7 +107,7 @@ export const bridgeTools = [
     },
     async handler({ projectPath, enableEditorPlugin = true, registerRuntimeAutoload = true }) {
       const { root, projectFile } = assertGodotProject(projectPath);
-      const destDir = path.join(root, 'addons', 'godot_mcp_bridge');
+      const destDir = resolveResPath(root, 'res://addons/godot_mcp_bridge');
       fs.mkdirSync(destDir, { recursive: true });
 
       const copied = [];
@@ -132,7 +165,7 @@ export const bridgeTools = [
     },
     async handler({ projectPath }) {
       const { root, projectFile } = assertGodotProject(projectPath);
-      const destDir = path.join(root, 'addons', 'godot_mcp_bridge');
+      const destDir = resolveResPath(root, 'res://addons/godot_mcp_bridge');
       let dirRemoved = false;
       if (fs.existsSync(destDir)) {
         fs.rmSync(destDir, { recursive: true, force: true });
@@ -185,16 +218,17 @@ export const bridgeTools = [
         throw new Error('Godot executable not found. Set GODOT_PATH.');
       }
 
-      if (runningGameProcess && !runningGameProcess.killed) {
-        runningGameProcess.kill('SIGTERM');
-        runningGameProcess = null;
+      const prev = runningGames.get(root);
+      if (prev) {
+        await stopChild(prev);
+        runningGames.delete(root);
       }
 
       const args = ['--path', root];
       if (headless) args.push('--headless');
-      if (scenePath) args.push(scenePath);
+      if (scenePath) args.push(resolveScenePath(root, scenePath));
       if (Array.isArray(userArgs) && userArgs.length > 0) {
-        args.push('--', ...userArgs.map((a) => String(a)));
+        args.push('--', ...userArgs.slice(0, 64).map((a) => String(a)));
       }
 
       const child = spawn(godot, args, {
@@ -203,9 +237,16 @@ export const bridgeTools = [
         windowsHide: headless,
         stdio: 'ignore',
       });
-      runningGameProcess = child;
+      await new Promise((resolve, reject) => {
+        child.once('spawn', resolve);
+        child.once('error', reject);
+      });
+      runningGames.set(root, child);
+      child.on('error', () => {
+        if (runningGames.get(root) === child) runningGames.delete(root);
+      });
       child.on('exit', () => {
-        if (runningGameProcess === child) runningGameProcess = null;
+        if (runningGames.get(root) === child) runningGames.delete(root);
       });
 
       return {
@@ -226,13 +267,17 @@ export const bridgeTools = [
       properties: {},
     },
     async handler() {
-      if (!runningGameProcess || runningGameProcess.killed) {
+      const entries = [...runningGames.entries()];
+      if (entries.length === 0) {
         return { stopped: false, reason: 'No managed game process is running.' };
       }
-      const pid = runningGameProcess.pid;
-      runningGameProcess.kill('SIGTERM');
-      runningGameProcess = null;
-      return { stopped: true, pid };
+      const pids = [];
+      for (const [root, child] of entries) {
+        pids.push(child.pid);
+        await stopChild(child);
+        runningGames.delete(root);
+      }
+      return { stopped: true, pid: pids[0], pids };
     },
   },
 ];

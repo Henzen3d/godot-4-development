@@ -6,19 +6,49 @@ extends RefCounted
 
 const MAX_BUFFER_BYTES: int = 1048576
 const MAX_CLIENTS: int = 8
+const MAX_TREE_DEPTH: int = 64
+
+
+static func generate_session_token() -> String:
+	var crypto := Crypto.new()
+	return crypto.generate_random_bytes(16).hex_encode()
+
+
+static func sanitize_output_path(output_path: String) -> String:
+	var cleaned: String = output_path.strip_edges().replace("\\", "/")
+	if cleaned.is_empty():
+		return ""
+	if not (cleaned.begins_with("user://") or cleaned.begins_with("res://")):
+		return ""
+	var scheme_end: int = cleaned.find("://") + 3
+	var rel: String = cleaned.substr(scheme_end)
+	if rel.is_empty() or rel.contains(":"):
+		return ""
+	for part: String in rel.split("/"):
+		if part == ".." or part == ".":
+			return ""
+	if not rel.to_lower().ends_with(".png"):
+		return ""
+	return cleaned
 
 
 static func is_safe_output_path(output_path: String) -> bool:
-	var cleaned: String = output_path.strip_edges().replace("\\", "/")
-	if cleaned.is_empty():
-		return false
-	if not (cleaned.begins_with("user://") or cleaned.begins_with("res://")):
-		return false
-	if cleaned.contains(".."):
-		return false
-	if not cleaned.to_lower().ends_with(".png"):
-		return false
-	return true
+	return not sanitize_output_path(output_path).is_empty()
+
+
+static func split_complete_lines(buf: PackedByteArray) -> Dictionary:
+	var lines: Array[String] = []
+	var start: int = 0
+	var size: int = buf.size()
+	for i: int in range(size):
+		if buf[i] == 10: # '\n'
+			var line_bytes: PackedByteArray = buf.slice(start, i)
+			lines.append(line_bytes.get_string_from_utf8().strip_edges())
+			start = i + 1
+	return {
+		"lines": lines,
+		"rest": buf.slice(start, size) if start < size else PackedByteArray(),
+	}
 
 
 static func tokens_match(expected: String, provided: String) -> bool:

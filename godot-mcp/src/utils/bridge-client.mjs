@@ -41,21 +41,28 @@ export function callBridge({ host, port, method, params = {}, timeoutMs = undefi
 
     socket.on('data', (chunk) => {
       buffer += chunk;
-      const idx = buffer.indexOf('\n');
-      if (idx === -1) return;
-      const line = buffer.slice(0, idx).trim();
-      if (!line) return;
+      if (buffer.length > 8 * 1024 * 1024) {
+        finish(new Error('Godot bridge response exceeded 8 MiB limit.'));
+        return;
+      }
+      let idx;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line) continue;
 
-      try {
-        const msg = JSON.parse(line);
-        if (msg.error) {
-          const errMsg = msg.error.message || JSON.stringify(msg.error);
-          finish(new Error(`Godot bridge error (${msg.error.code ?? -1}): ${errMsg}`));
-        } else {
-          finish(null, msg.result);
+        try {
+          const msg = JSON.parse(line);
+          if (msg.error) {
+            const errMsg = msg.error.message || JSON.stringify(msg.error);
+            finish(new Error(`Godot bridge error (${msg.error.code ?? -1}): ${errMsg}`));
+          } else {
+            finish(null, msg.result);
+          }
+        } catch (parseErr) {
+          finish(new Error(`Invalid JSON response from Godot bridge: ${parseErr.message}`));
         }
-      } catch (parseErr) {
-        finish(new Error(`Invalid JSON response from Godot bridge: ${parseErr.message}`));
+        return;
       }
     });
 

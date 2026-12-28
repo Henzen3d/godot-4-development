@@ -22,12 +22,20 @@ function sendError(id, code, message, data = undefined) {
 }
 
 async function handleRequest(msg) {
+  if (typeof msg !== 'object' || msg === null || Array.isArray(msg)) {
+    sendError(null, -32600, 'Invalid Request: expected a JSON object.');
+    return;
+  }
   const cfg = getConfig();
   const { id, method, params = {} } = msg;
 
   // Notifications have no id and expect no response.
   if (id === undefined || id === null) {
     debugLog('notification:', method);
+    return;
+  }
+  if (typeof method !== 'string') {
+    sendError(id, -32600, 'Invalid Request: method must be a string.');
     return;
   }
 
@@ -118,7 +126,11 @@ rl.on('line', (line) => {
     sendError(null, -32700, `Parse error: ${err.message}`);
     return;
   }
-  handleRequest(parsed);
+  Promise.resolve(handleRequest(parsed)).catch((err) => {
+    debugLog('unhandled request error:', err);
+    const reqId = parsed && typeof parsed === 'object' && 'id' in parsed ? parsed.id : null;
+    sendError(reqId, -32603, err?.message || 'Internal server error');
+  });
 });
 
 rl.on('close', () => {

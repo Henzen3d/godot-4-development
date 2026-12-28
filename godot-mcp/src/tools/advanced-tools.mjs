@@ -359,7 +359,7 @@ export const advancedTools = [
     },
     async handler({ projectPath, outputPath, fps = 30, frames = 60, scenePath = '' }) {
       const { root } = assertGodotProject(projectPath);
-      const resolvedOut = path.resolve(root, outputPath);
+      const resolvedOut = resolveResPath(root, outputPath);
       fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
 
       const args = [
@@ -368,7 +368,13 @@ export const advancedTools = [
         '--fixed-fps', String(Math.max(1, fps)),
         '--quit-after', String(Math.max(1, frames)),
       ];
-      if (scenePath) args.push(scenePath);
+      if (scenePath) {
+        const absScene = resolveResPath(root, scenePath);
+        if (!/\.(tscn|scn)$/i.test(absScene)) {
+          throw new Error('scenePath must point to a .tscn or .scn file inside the project.');
+        }
+        args.push(toResPath(root, absScene));
+      }
 
       const res = await runGodotCli(args, { cwd: root, timeoutMs: 120000 });
       return {

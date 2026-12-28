@@ -78,10 +78,30 @@ export function toResPath(projectRoot, absPath) {
   return `res://${rel}`;
 }
 
+function canonicalAllowMissing(target) {
+  let cur = path.resolve(target);
+  const tail = [];
+  for (;;) {
+    try {
+      const st = fs.lstatSync(cur);
+      if (st.isSymbolicLink()) {
+        return path.join(fs.realpathSync.native(cur), ...tail.reverse());
+      }
+      return path.join(fs.realpathSync.native(cur), ...tail.reverse());
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+      const parent = path.dirname(cur);
+      if (parent === cur) throw err;
+      tail.push(path.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
 function assertInsideRoot(root, candidate) {
-  const normRoot = normalizeForCompare(root);
-  const normCandidate = normalizeForCompare(candidate);
-  if (normCandidate !== normRoot && !normCandidate.startsWith(normRoot + path.sep)) {
+  const realRoot = normalizeForCompare(fs.realpathSync.native(root));
+  const realCandidate = normalizeForCompare(canonicalAllowMissing(candidate));
+  if (realCandidate !== realRoot && !realCandidate.startsWith(realRoot + path.sep)) {
     throw new Error(`Path traversal blocked: "${candidate}" escapes project root "${root}".`);
   }
 }
@@ -97,9 +117,25 @@ function normalizeForCompare(p) {
 export function writeFileAtomic(filePath, content) {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, content, 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  if (fs.existsSync(filePath) && fs.lstatSync(filePath).isSymbolicLink()) {
+    throw new Error(`Refusing to write through symlink: ${filePath}`);
+  }
+  const tmpDir = fs.mkdtempSync(path.join(dir, '.mcp-write-'));
+  const tmpPath = path.join(tmpDir, 'value.tmp');
+  try {
+    const fd = fs.openSync(tmpPath, 'wx', 0o600);
+    try {
+      fs.writeFileSync(fd, content, 'utf8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmpPath, filePath);
+  } finally {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  }
 }
 
 /**

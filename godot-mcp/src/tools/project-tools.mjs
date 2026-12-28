@@ -221,13 +221,22 @@ export const projectTools = [
       },
     },
     async handler({ projectPath, filePath, target, replacement, replaceAll = false }) {
+      if (typeof target !== 'string' || target.length === 0) {
+        throw new Error('target must be a non-empty string.');
+      }
+      if (typeof replacement !== 'string') {
+        throw new Error('replacement must be a string.');
+      }
       const { root } = assertGodotProject(projectPath);
       const abs = resolveResPath(root, filePath);
       const raw = fs.readFileSync(abs, 'utf8');
-      if (!raw.includes(target)) {
+      const firstIdx = raw.indexOf(target);
+      if (firstIdx === -1) {
         throw new Error(`Target snippet not found in ${toResPath(root, abs)}.`);
       }
-      const next = replaceAll ? raw.split(target).join(replacement) : raw.replace(target, replacement);
+      const next = replaceAll
+        ? raw.split(target).join(replacement)
+        : raw.slice(0, firstIdx) + replacement + raw.slice(firstIdx + target.length);
       writeFileAtomic(abs, next);
       return { edited: true, file: toResPath(root, abs) };
     },

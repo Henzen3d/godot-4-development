@@ -45,8 +45,8 @@ Main (Node)                         # GameState, FallingBlockModel, gravity/lock
 
 ### Essential Modern Stacker Rules
 
-1. **7-Bag Randomizer:** Put all 7 piece types `[I, O, T, S, Z, J, L]` in a bag, shuffle with seeded `RandomNumberGenerator`, pop until empty, then refill. Guarantees no brutal droughts!
-2. **SRS-like Wall Kick Table:** Test base rotated position first `(0, 0)`, then ordered `(dx, dy)` kick offsets (separate table for the 4-cell bar piece vs. 3×3 pieces). Accept the first valid offset; abort rotation only if all fail.
+1. **7-Bag Randomizer (Seeded Fisher–Yates):** Put all 7 piece types `[I, O, T, S, Z, J, L]` in a bag, shuffle using **Fisher–Yates with your seeded `RandomNumberGenerator`** (never `Array.shuffle()`, which uses Godot's **global** RNG and breaks `--seed=N`!), pop until empty, then refill.
+2. **SRS-like Wall Kick Table (Godot Y-Down!):** Published Guideline SRS tables use **Y-up**; Godot 2D is **Y-down** (`dy > 0` = down), so **negate the Y component** of every published offset. Test `(0, 0)` first, then the ordered `(dx, dy)` kick offsets (`J/L/S/T/Z` share one table; `I` uses its own; `O` does not rotate). Accept the first valid offset; abort rotation only if all fail.
 3. **Hold Slot:** Swap active piece with `hold_type` (or draw next if empty), reset rotation/spawn pos, set `can_hold = false` until the next piece locks.
 4. **Lock Delay:** When grounded on stack/floor, start `0.5 s` lock timer before locking. Moving or rotating resets the timer (capped at e.g. `15` resets to prevent infinite stalling!).
 5. **Hard Drop:** Compute `ghost_y` by dropping straight until collision, snap immediately, grant small bonus (`2 × cells_dropped`), lock immediately (skip lock delay).
@@ -60,7 +60,9 @@ Main (Node)                         # GameState, FallingBlockModel, gravity/lock
 | Piece locks instantly the millisecond it touches ground | Missing lock delay | Add `0.5 s` grounded lock timer with capped move-reset counter |
 | Infinite hold-swapping stalls piece in mid-air | Missing `can_hold` flag | Lock hold after 1 swap until piece locks |
 | Multi-line clear skips a row | Clearing top-down or mutating array while iterating forward | Filter non-full rows into a new array, prepend empty rows to match height |
-| Instant death when spawning under high stack | Only checking visible `20` rows | Reserve `2` hidden buffer rows above visible grid; top-out when spawn overlaps OR locks wholly above row 0 |
+| Instant death when spawning under high stack | Only checking visible `20` rows | Reserve `2` hidden buffer rows above visible grid; top-out when spawn overlaps **or** a piece locks **entirely inside the hidden buffer rows** (above visible playfield) |
+| `--seed=N` produces different piece order | Calling `bag.shuffle()` (global RNG) | Implement Fisher–Yates shuffle using `rng.randi_range(0, i)` |
+| Wall-kicks push pieces upward instead of down | Copying Y-up SRS tables into Y-down Godot | Negate `dy` from published Guideline SRS tables |
 
 ## 4. Game Feel / Juice / Camera
 
@@ -82,8 +84,9 @@ Main (Node)                         # GameState, FallingBlockModel, gravity/lock
 | Board size | `10 × 20` (+2 hidden spawn rows) | Fixed |
 | DAS / ARR | `0.15 s` / `0.04 s` | Snappy horizontal feel |
 | Lock delay / max resets | `0.5 s` / `15` | Prevents stalling |
-| Gravity interval | `0.8 s` (Lv 1) → `0.08 s` (Lv 15+) | Hard floor `0.05 s` |
-| Scoring (× level) | 1L `100`, 2L `300`, 3L `500`, 4L `800` | Soft +1/row, Hard +2/row |
+| Gravity interval | `maxf(0.05, 0.8 * pow(0.8, level - 1))` | Lv 1 `0.80 s` → Lv 15 `0.05 s` floor |
+| Scoring (× level) | 1L `100`, 2L `300`, 3L `500`, 4L `800` | Soft `+1`/row, Hard `+2`/row |
+| B2B & Combo | B2B `1.5×` (quad-only; breaks on 1–3L) | Combo `+50 × combo_index × level` (starts at `1` after 1st clear in chain) |
 
 ## 7. Asset Upgrade Path
 

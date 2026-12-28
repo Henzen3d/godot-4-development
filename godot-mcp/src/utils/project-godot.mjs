@@ -5,11 +5,13 @@ import { writeFileAtomic } from './paths.mjs';
  * Parses a Godot project.godot file into ordered sections and key/value pairs,
  * preserving multi-line values (such as InputMap dictionaries).
  */
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function parseProjectGodot(text) {
   const lines = text.split(/\r?\n/);
-  const sections = {};
+  const sections = Object.create(null);
   let currentSection = '__root__';
-  sections[currentSection] = {};
+  sections[currentSection] = Object.create(null);
 
   let i = 0;
   while (i < lines.length) {
@@ -24,7 +26,10 @@ export function parseProjectGodot(text) {
     const secMatch = trimmed.match(/^\[([^\]]+)\]$/);
     if (secMatch) {
       currentSection = secMatch[1];
-      if (!sections[currentSection]) sections[currentSection] = {};
+      if (DANGEROUS_KEYS.has(currentSection)) {
+        throw new Error(`Invalid project.godot section name: "${currentSection}"`);
+      }
+      if (!Object.hasOwn(sections, currentSection)) sections[currentSection] = Object.create(null);
       i++;
       continue;
     }
@@ -32,6 +37,9 @@ export function parseProjectGodot(text) {
     const eqIdx = raw.indexOf('=');
     if (eqIdx !== -1) {
       const key = raw.slice(0, eqIdx).trim();
+      if (DANGEROUS_KEYS.has(key)) {
+        throw new Error(`Invalid project.godot key name: "${key}"`);
+      }
       let value = raw.slice(eqIdx + 1).trim();
 
       // Track brace/bracket/paren depth for multi-line values (InputMap, arrays, etc.)
@@ -101,6 +109,9 @@ export function readProjectMetadata(projectFile) {
  * unrelated sections or comments.
  */
 export function setProjectGodotSetting(projectFile, section, key, serializedValue) {
+  if (/[\r\n]/.test(section) || /[\r\n]/.test(key)) {
+    throw new Error('project.godot section and key must be single-line strings.');
+  }
   const raw = fs.readFileSync(projectFile, 'utf8');
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const lines = raw.split(/\r?\n/);

@@ -127,8 +127,12 @@ export const scriptTools = [
     async handler({ projectPath, scriptPath, extraArgs = [] }) {
       const { root } = assertGodotProject(projectPath);
       const abs = resolveResPath(root, scriptPath);
+      const safeExtra = Array.isArray(extraArgs) ? extraArgs.slice(0, 64).map(String) : [];
       const res = await runGodotCli(
-        ['--headless', '--path', root, '--script', toResPath(root, abs), ...extraArgs],
+        [
+          '--headless', '--path', root, '--script', toResPath(root, abs),
+          ...(safeExtra.length > 0 ? ['--', ...safeExtra] : []),
+        ],
         { cwd: root }
       );
       return {
@@ -157,7 +161,7 @@ export const scriptTools = [
     async handler({ projectPath, presetName, outputPath, mode = 'release' }) {
       const { root } = assertGodotProject(projectPath);
       const flag = mode === 'debug' ? '--export-debug' : '--export-release';
-      const resolvedOut = path.resolve(root, outputPath);
+      const resolvedOut = resolveResPath(root, outputPath);
       fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
       const res = await runGodotCli(
         ['--headless', '--path', root, flag, presetName, resolvedOut],

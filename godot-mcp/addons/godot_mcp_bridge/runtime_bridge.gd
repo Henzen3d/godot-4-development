@@ -95,6 +95,12 @@ func _ready() -> void:
 	_logger = _BridgeLogger.new(MAX_LOGS)
 	OS.add_logger(_logger)
 	_auth_token = OS.get_environment("GODOT_MCP_TOKEN").strip_edges()
+	if _auth_token.is_empty():
+		if OS.get_environment("GODOT_MCP_ALLOW_EMPTY_TOKEN") == "1":
+			push_warning("[McpRuntimeBridge] GODOT_MCP_ALLOW_EMPTY_TOKEN=1 — accepting unauthenticated loopback clients.")
+		else:
+			_auth_token = JsonRpc.generate_session_token()
+			print("[McpRuntimeBridge] GODOT_MCP_TOKEN unset — generated session token: %s" % _auth_token)
 
 	var env_port: String = OS.get_environment("GODOT_MCP_RUNTIME_PORT")
 	if env_port.is_valid_int():
@@ -140,7 +146,7 @@ func _process(_delta: float) -> void:
 			if _clients.size() >= JsonRpc.MAX_CLIENTS:
 				peer.disconnect_from_host()
 				continue
-			_clients.append({"peer": peer, "buffer": ""})
+			_clients.append({"peer": peer, "buffer": PackedByteArray()})
 
 	var alive: Array[Dictionary] = []
 	for client: Dictionary in _clients:
@@ -153,15 +159,20 @@ func _process(_delta: float) -> void:
 		var disconnect_client: bool = false
 		var available: int = peer.get_available_bytes()
 		if available > 0:
-			var chunk: String = peer.get_utf8_string(available)
-			var buf: String = str(client["buffer"]) + chunk
-			if buf.length() > JsonRpc.MAX_BUFFER_BYTES:
+			var buf: PackedByteArray = client["buffer"]
+			if buf.size() + available > JsonRpc.MAX_BUFFER_BYTES:
 				peer.disconnect_from_host()
 				continue
-			while buf.contains("\n"):
-				var idx: int = buf.find("\n")
-				var line: String = buf.substr(0, idx).strip_edges()
-				buf = buf.substr(idx + 1)
+			var res: Array = peer.get_data(available)
+			if int(res[0]) != OK:
+				peer.disconnect_from_host()
+				continue
+			var chunk: PackedByteArray = res[1]
+			buf.append_array(chunk)
+			var parsed_lines: Dictionary = JsonRpc.split_complete_lines(buf)
+			var lines: Array[String] = parsed_lines["lines"]
+			client["buffer"] = parsed_lines["rest"]
+			for line: String in lines:
 				if line.is_empty():
 					continue
 				# NDJSON only: immediately drop HTTP or non-JSON traffic (e.g., browser cross-origin POST).
@@ -170,7 +181,6 @@ func _process(_delta: float) -> void:
 					disconnect_client = true
 					break
 				_handle_line(peer, line)
-			client["buffer"] = buf
 
 		if not disconnect_client:
 			alive.append(client)
@@ -211,7 +221,7 @@ func _handle_line(peer: StreamPeerTCP, line: String) -> void:
 			})
 		"game_get_scene_tree":
 			var root_path: String = str(params.get("rootPath", "/root"))
-			var max_depth: int = int(params.get("maxDepth", 10))
+			var max_depth: int = clampi(int(params.get("maxDepth", 10)), 1, JsonRpc.MAX_TREE_DEPTH)
 			var start_node: Node = get_node_or_null(NodePath(root_path))
 			if start_node == null:
 				JsonRpc.send_error(peer, req_id, -32002, "Node not found: %s" % root_path)
@@ -361,8 +371,9 @@ func _cmd_inject_input(peer: StreamPeerTCP, req_id: Variant, params: Dictionary)
 
 
 func _cmd_screenshot(peer: StreamPeerTCP, req_id: Variant, params: Dictionary) -> void:
-	var output_path: String = str(params.get("outputPath", "user://mcp_game_screenshot.png"))
-	if not JsonRpc.is_safe_output_path(output_path):
+	var raw_path: String = str(params.get("outputPath", "user://mcp_game_screenshot.png"))
+	var output_path: String = JsonRpc.sanitize_output_path(raw_path)
+	if output_path.is_empty():
 		JsonRpc.send_error(peer, req_id, -32602, "Invalid outputPath: must be a .png path under user:// or res:// with no '..' segments.")
 		return
 	var img: Image = get_viewport().get_texture().get_image()

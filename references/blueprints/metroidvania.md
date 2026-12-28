@@ -39,7 +39,7 @@ Main (Node)                         # Persistent WorldState, RoomManager, save/l
 └── UI (CanvasLayer)                # HP masks, Energy/Focus gauge, MiniMap overlay, Pause, Save toast
 ```
 
-- **`WorldState` (single source of truth):** `unlocked_abilities: Dictionary`, `opened_gates: Dictionary`, `defeated_bosses: Dictionary`, `visited_rooms: Dictionary`, `last_bench_room: String`, `last_bench_pos: Vector2`. Never store progression only inside a room scene — rooms get freed on transition!
+- **`WorldState` (single source of truth):** `unlocked_abilities: Dictionary`, `opened_gates: Dictionary`, `defeated_bosses: Dictionary`, `visited_rooms: Dictionary`, `last_bench: Dictionary` (`{ "room_path": String, "marker_name": String }` — JSON-safe, never store raw `Vector2`!). Never store progression only inside a room scene — rooms get freed on transition!
 
 ## 2. Core Loop, Rules & Data Contracts
 
@@ -67,7 +67,8 @@ Main (Node)                         # Persistent WorldState, RoomManager, save/l
 DoorTrigger.body_entered (guard _is_transitioning)
   -> Fade out (0.15 s), lock player input
   -> Free previous room, instantiate target_room
-  -> Find matching target_door_id spawn marker, place player (nudge slightly clear of trigger!)
+  -> Find matching target_door_id spawn marker, place player `40+ px` clear of the trigger
+  -> Record `last_entry_door_id` and ignore that trigger until `body_exited` (plus `0.2 s` grace)
   -> Update Camera2D.limit_* to new room bounds + snap camera
   -> Mark room visited in WorldState
   -> Fade in (0.15 s), unlock input, preserve carry momentum if vertical jump door

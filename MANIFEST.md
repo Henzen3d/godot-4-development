@@ -1,6 +1,6 @@
 # Bundle Manifest
 
-**Version:** 2.11.1  
+**Version:** 2.12.0  
 **Updated:** 2026-12-28  
 **Target Engine:** Godot Engine 4.x (skill references 4.0–4.8; blueprints floor 4.3+; bundled MCP runtime bridge 4.5+ for `Logger`, tested on 4.8-stable; `.NET 10+` only for C# builds)
 

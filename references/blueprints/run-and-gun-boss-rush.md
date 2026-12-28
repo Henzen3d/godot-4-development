@@ -36,7 +36,7 @@ Main (Node2D)                         # GameState, phase progress, retry latency
 └── UI (CanvasLayer)                  # Player HP pips, Special cards/meter, Boss phase bar, End/Retry
 ```
 
-- **Decoupled boss scheduler:** Each phase (`100–66%`, `66–33%`, `33–0%`) holds a curated list of `AttackPattern` scripts/methods with weighted non-repeating selection (`never repeat same attack >2× in a row`), explicit `telegraph_sec`, `active_sec`, and `recovery_sec`.
+- **Decoupled boss scheduler:** Prefer a `_physics_process` state machine (`IDLE`, `TELEGRAPH`, `ACTIVE`, `RECOVERY`, `TRANSITION`) over lingering `await` coroutines so phase changes and restarts cancel cleanly. Enforce exact phase floors `{1: 400, 2: 200, 3: 0}` so one high-damage hit cannot skip a phase!
 
 ## 2. Core Loop, Rules & Data Contracts
 
@@ -73,14 +73,14 @@ On crossing a phase HP threshold:
 |---|---|---|
 | Phase 1 bullets keep spawning during Phase 2 | Uncancelled `await` timers inside boss attack coroutines | Increment `_attack_token` on transition/death; check `if token != _attack_token: return` after every `await` |
 | Unfair unavoidable damage combos | Zero telegraph or overlapping random attacks | Enforce `>= 0.45 s` telegraph + single active pattern scheduler + `1.2 s` player post-hit i-frames |
-| Player loses HP while parrying a pink projectile | `Hurtbox` resolves before `ParryArea` | Give `ParryArea` slightly larger radius and resolve parry *before* hurtbox damage check |
+| Player loses HP while parrying a pink projectile | Separate `Hurtbox`/`ParryArea` callbacks have no guaranteed order | Route both into **one arbiter** `_resolve_enemy_projectile(proj)` guarded by an immediate `proj.consumed` flag (parry takes priority when `_parry_time_left > 0 and proj.parryable`) |
 | Rapid-fire lags or leaks nodes | Unpooled bullets | Pool player shots and boss projectiles (`spawning-and-difficulty.md`) |
 | Boss becomes unkillable after dash/phase transition | Hurtbox left disabled after transition | Explicitly re-enable boss hurtbox via `set_deferred` on entering active phase state |
 
 ## 4. Game Feel / Juice / Camera
 
 - Punchy muzzle flashes, shell-like spark pops, boss hit-flash (white flash `0.04 s` without blinding full-screen strobes), billowing smoke puffs on low HP.
-- Freeze-frame (`0.06–0.09 s`) on parry and final knockout (`KNOCKOUT!` banner + slow-mo burst + confetti/sparks).
+- Freeze-frame (`0.06–0.08 s`, clamped within `combat-and-damage.md`'s `0.03–0.08 s` using incrementing hitstop token + `create_timer(sec, true, false, true)`) on parry and final knockout (`KNOCKOUT!` banner + sparks).
 - Keep arena camera locked/subtle-drift so player always reads every projectile across the entire screen.
 
 ## 5. Game Flow, UI, Input, Audio & Persistence
@@ -94,10 +94,10 @@ On crossing a phase HP threshold:
 
 | Parameter | Default | Bounds |
 |---|---|---|
-| Player HP | `3` pips (`1.2 s` i-frames) | Optional Easy mode: `4` HP |
-| Boss HP (total) | `600` (`200` per phase) | Target fight ~45–90 s |
+| Player HP / speed / jump | `3` pips (`1.2 s` i-frames), `220 px/s`, `112 px` / `0.32 s` apex | Bullet: `4` dmg, `4/s`, `900 px/s` |
+| Boss HP (total) | `600` (phase floors `{1: 400, 2: 200, 3: 0}`) | Target fight ~45–90 s |
 | Dash speed / duration / i-frames | `680 px/s` / `0.22 s` / `0.18 s` | Cooldown `0.45 s` (1 air dash) |
-| Special meter | `5` segments (`1` = EX shot) | Parry fills `+1` segment |
+| Parry / Special meter | `5` segments; bounce `420 px/s`, `+1` segment | `EX` = `1` seg (`24` dmg); `Super` = `5` seg (`120` dmg) |
 | Projectile pools | Player `80`, Enemy `120` | Flat node count |
 
 ## 7. Asset Upgrade Path

@@ -52,7 +52,7 @@ Main (Node2D)                         # Game state, run timer, level-up pause, p
 ### High-Performance Horde Rules
 
 1. **Enemy steering:** Move straight toward `player.global_position` plus lightweight neighbor separation (optional spatial hash grid of cell size `64 px` so separation is $O(n)$, never $O(n^2)$). Do **not** run `NavigationAgent2D` for 300 open-field chasers.
-2. **XP gem merging:** If active gems exceed cap (e.g., `200`), merge distant/excess gems into higher-value gems (tier 2/3, distinct color + size) so ground pickups never lag.
+2. **XP gem merging:** Maintain `GEM_MERGE_THRESHOLD = 150` and `GEM_HARD_CAP = 200`; merge distant/excess gems into higher-value tier 2/3 gems *before* spawning a new one so ground pickups never lag.
 3. **Auto-aim targeting:** Query nearest enemy inside weapon range at fire time (not every frame). Use distance-squared (`distance_squared_to`) to avoid `sqrt`.
 4. **Spawn ring:** Spawn just outside the camera viewport rectangle (`viewport_half_size + 64 px`) so enemies never pop in directly on top of the player.
 5. **Level-up card selection:** Pause tree (`get_tree().paused = true`), show `LevelUpModal` (`PROCESS_MODE_ALWAYS`) with 3 unique valid upgrades, grab focus on card 1. On click/confirm: apply upgrade, close modal, `get_tree().paused = false`. Guard against empty upgrade pool (offer Heal or Gold fallback!).
@@ -82,7 +82,8 @@ func xp_needed_for_level(level: int) -> int:
 ## 5. Game Flow, UI, Input, Audio & Persistence
 
 - Follow `references/patterns/game-shell.md`. Support `--seed=N`, `--autostart`, `--no-save`.
-- `get_debug_state()` returns: `state`, `time_sec`, `level`, `xp`, `hp`, `kills`, `active_enemies`, `active_projectiles`, `active_gems`, `pool_stats`.
+- `get_debug_state()` returns: `state`, `time_sec`, `level`, `xp`, `hp`, `kills`, `active_enemies`, `active_projectiles`, `active_gems`, `pool_stats`, `paused`, `time_scale`, `seed`, `node_count`.
+- Debug hooks (`OS.is_debug_build()`): `debug_grant_xp(amount: int)`, `debug_spawn_enemy(archetype_id: String, count: int)`.
 - Persist `best_time`, `best_kills`, and settings in `user://horde_save.json` (`version: 1`).
 - Limit simultaneous SFX via `AudioStreamPlayer.max_polyphony` (Godot 4.3+) or cooldown gate (~40 ms per sound type).
 
@@ -90,10 +91,10 @@ func xp_needed_for_level(level: int) -> int:
 
 | Parameter | Default | Cap / Budget |
 |---|---|---|
-| Active enemies | Ramp 10 → 250 | Hard cap `300` |
-| Active projectiles | Variable | Pool cap `350` |
-| Active XP gems | Merged past 150 | Hard cap `200` |
-| Victory survival timer | `180 s` (3 min slice) | Boss spawns at `150 s` |
+| Player | `100 HP`, `180 px/s`, `80 px` magnet, `0.5 s` i-frames | Base weapon: `10` dmg, `2.5/s`, `420 px` range, `650 px/s` proj |
+| Enemies | Chaser (`20 HP, 90 px/s, 10 dmg`), Tank (`90 HP, 55 px/s, 20 dmg`), Ranged (`35 HP, 65 px/s, 12 dmg`) | Hard cap `300` (`credits/s = lerpf(2, 14, clampf(t/150, 0, 1))`) |
+| Active projectiles / gems | Pool cap `350` proj | `GEM_MERGE_THRESHOLD = 150`, `GEM_HARD_CAP = 200` |
+| Boss & Victory | Boss spawns at `150 s` (`1200 HP`, `70 px/s`, `25` dmg) | **Victory = `boss_defeated`** (`180 s` is par/soak target, not auto-win) |
 | Target frame rate | 60 FPS desktop | Orphan nodes = `0` |
 
 ## 7. Asset Upgrade Path

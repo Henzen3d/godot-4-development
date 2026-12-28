@@ -94,18 +94,60 @@ export function listTools(mode = 'full') {
   }));
 }
 
+function assertSchema(schema, value, field = 'arguments') {
+  if (!schema) return;
+  if (schema.type === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`${field} must be an object.`);
+    }
+    for (const reqKey of schema.required || []) {
+      if (value[reqKey] === undefined) {
+        throw new Error(`${field}.${reqKey} is required.`);
+      }
+    }
+    for (const [key, propSchema] of Object.entries(schema.properties || {})) {
+      if (value[key] !== undefined) {
+        assertSchema(propSchema, value[key], `${field}.${key}`);
+      }
+    }
+  } else if (schema.type === 'array') {
+    if (!Array.isArray(value)) throw new Error(`${field} must be an array.`);
+    if (schema.items) {
+      value.forEach((item, i) => assertSchema(schema.items, item, `${field}[${i}]`));
+    }
+  } else if (schema.type === 'string' && typeof value !== 'string') {
+    throw new Error(`${field} must be a string.`);
+  } else if (schema.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) {
+    throw new Error(`${field} must be a finite number.`);
+  } else if (schema.type === 'integer' && !Number.isInteger(value)) {
+    throw new Error(`${field} must be an integer.`);
+  } else if (schema.type === 'boolean' && typeof value !== 'boolean') {
+    throw new Error(`${field} must be a boolean.`);
+  }
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    throw new Error(`${field} must be one of: ${schema.enum.join(', ')}.`);
+  }
+}
+
 export async function invokeTool(name, args = {}, mode = 'full') {
+  const safeArgs = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
   if (mode === 'compact') {
     const meta = compactTools.find((t) => t.name === name);
     if (!meta) {
       throw new Error(`Unknown compact-mode tool "${name}". Use godot_catalog or godot_call.`);
     }
-    return meta.handler(args || {});
+    assertSchema(meta.inputSchema, safeArgs);
+    if (name === 'godot_call') {
+      const target = toolMap.get(safeArgs.op);
+      if (target) assertSchema(target.inputSchema, safeArgs.params || {}, `${safeArgs.op}.params`);
+    }
+    return meta.handler(safeArgs);
   }
 
   const tool = toolMap.get(name);
   if (!tool) {
     throw new Error(`Unknown tool "${name}".`);
   }
-  return tool.handler(args || {});
+  assertSchema(tool.inputSchema, safeArgs);
+  return tool.handler(safeArgs);
 }

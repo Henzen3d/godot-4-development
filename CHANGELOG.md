@@ -2,6 +2,20 @@
 
 All notable changes to `godot-4-development` are documented here.
 
+## [2.12.0] — 2026-12-28
+- **Security hardening (Mistral / Grok / DeepSeek triple audit — verified on Godot 4.8-stable & Node):**
+  - **Fail-closed bridge auth:** `runtime_bridge.gd` and `editor_server.gd` now generate a random 128-bit session token via `Crypto` when `GODOT_MCP_TOKEN` is unset (unless explicit opt-in `GODOT_MCP_ALLOW_EMPTY_TOKEN=1`).
+  - **UTF-8 safe byte buffering & caps:** switched both servers from `String` char-count buffers to raw `PackedByteArray` buffers split on `0x0A` (fixing multi-byte UTF-8 split corruption and the 4× memory-cap bypass); clamped `maxDepth` to `1..64`; returned normalized path from `JsonRpc.sanitize_output_path()` (segment-aware `..`/`.` check, scheme-only/colon rejection, `.png`-only).
+  - **`bridge-client.mjs`:** fixed hang on leading empty response lines and bounded inbound response buffer at `8 MiB`.
+  - **Path containment & symlink defense (`paths.mjs`, `bridge-tools.mjs`, `advanced-tools.mjs`, `script-tools.mjs`):** added `canonicalAllowMissing()` + `fs.realpathSync.native()` containment check, hardened `writeFileAtomic()` (`mkdtempSync` + `openSync('wx', 0o600)` + symlink refusal), routed `bridge_install`/`uninstall`, `capture_movie`, `project_export`, and `scenePath` through `resolveResPath()`, and moved `godot_run_headless_script` `extraArgs` after `--`.
+  - **Transport & tool robustness:** guarded `server.mjs` against `null`/malformed JSON-RPC requests and async rejections; blocked prototype pollution in `project-godot.mjs` (`Object.create(null)` + dangerous-key rejection + single-line guard); fixed `project_edit_file` `$&` corruption and empty `target`; added runtime `assertSchema()` in `invokeTool()`/`godot_call`; replaced single `runningGameProcess` with per-project `Map` + `spawn` error listener + awaited `stopChild()`.
+- **Blueprint & pattern hardening (all 15 blueprints now audited!):**
+  - `falling-block-puzzle.md`: Y-down SRS kick convention, seeded Fisher–Yates shuffle (not global `Array.shuffle()`), hidden-buffer top-out, B2B `1.5×` + combo formulas, gravity curve.
+  - `metroidvania.md` & `precision-mobility.md`: JSON-safe `last_bench: {room_path, marker_name}`, `last_entry_door_id` re-arm on `body_exited` + `0.2 s` grace, explicit `pogo_grace_timer = 0.06 s`, `velocity.y = 0.0` on dash enter, complete numeric defaults.
+  - `endless-runner-3d.md`: fixed Godot 4.8 `CapsuleShape3D` sticky radius clamp (`stand_radius = 0.4`, radius-before-height, `- (stand_height - h) * 0.5` offset, ceiling clearance check), cross-chunk `last_row_z` spacing, complete jump/slide constants.
+  - `platformer-2d.md`, `run-and-gun-boss-rush.md`, `horde-survival.md`: single-arbiter stomp/parry handlers, unified `jump_height = 112`, Boss Rush combat table + phase floors + `0.03–0.08 s` hitstop token + state-machine scheduler, Horde numeric contract + `GEM_MERGE_THRESHOLD = 150` / `GEM_HARD_CAP = 200` + `boss_defeated` victory + `debug_*` hooks.
+- **Version lockstep:** bumped `.claude-plugin/plugin.json`, `godot-mcp/package.json`, `godot-mcp/server.json`, `config.mjs`, `plugin.cfg`, `SKILL.md`, `MANIFEST.md`, and `CHANGELOG.md` to **`2.12.0`**.
+
 ## [2.11.1] — 2026-12-28
 - Renamed bundled MCP package to version-agnostic **`@henzen3d/godot-mcp`** (`publishConfig.access: "public"`, `mcpName: "io.github.Henzen3d/godot-mcp"`), aligned `serverVersion` / `plugin.cfg` / tests to `2.11.1`.
 - Added official MCP Registry manifest `godot-mcp/server.json` (`2025-12-11` schema) and cross-checked `package.json` ↔ `server.json` parity in `tests/validate-docs.mjs`.

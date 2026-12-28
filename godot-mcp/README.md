@@ -82,7 +82,8 @@ Before shipping your game, call **`bridge_uninstall`** to remove the addon and u
 | `GODOT_PATH` | auto-detected | Absolute path to the Godot executable (console `.exe` on Windows) |
 | `GODOT_MCP_TOOL_MODE` | `full` | `full` (all 65 tools) or `compact` (`godot_catalog` + `godot_call`) |
 | `GODOT_MCP_ALLOWED_DIRS` | unrestricted | Allowed project roots (`;` or `,` on Windows; `:` or `,` on Linux/macOS) |
-| `GODOT_MCP_TOKEN` | empty (disabled) | Optional shared secret required on every bridge JSON-RPC request (set in both Godot and MCP client env) |
+| `GODOT_MCP_TOKEN` | random session token | Shared secret required on every bridge JSON-RPC request; if unset, bridge generates a random token (printed to stdout) unless `GODOT_MCP_ALLOW_EMPTY_TOKEN=1` |
+| `GODOT_MCP_ALLOW_EMPTY_TOKEN` | `0` | Set to `1` only on trusted single-user machines to allow unauthenticated loopback connections |
 | `GODOT_MCP_EDITOR_PORT` | `6550` | Loopback port for the EditorPlugin |
 | `GODOT_MCP_RUNTIME_PORT` | `9090` | Loopback port for the Runtime Bridge |
 | `GODOT_MCP_BRIDGE_TIMEOUT_MS` | `10000` | Timeout (ms) for loopback bridge RPC calls |

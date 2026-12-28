@@ -19,7 +19,7 @@ export function getConfig() {
 
   return {
     serverName: '@henzen3d/godot-mcp',
-    serverVersion: '2.11.1',
+    serverVersion: '2.12.0',
     protocolVersion: '2025-03-26',
     toolMode: mode,
     godotPath: process.env.GODOT_PATH?.trim() || '',
