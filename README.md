@@ -1,7 +1,8 @@
-# Build Godot 4 games with your AI coding agent
+# Godot 4 Agent Skill & Zero-Dependency MCP Server
 
-**15 game blueprints — from Snake to RTS — that tell Claude Code, Codex, Cursor, or Antigravity what to build, which traps to avoid, and how to test it.**  
-Agent Skill + zero-dependency Godot MCP server. Standard GDScript — **no `npm install`, no `.NET` required.**
+**For AI & developer-tooling teams:** zero-dependency Node.js MCP server (65 tools, compact discovery mode), loopback-only editor/runtime bridges, fail-closed auto-shared 128-bit auth token, protocol/path tests, and cross-OS CI (Ubuntu/Windows, Node 20/22).
+
+**For game developers:** 15 game blueprints — from Snake to RTS — that tell Claude Code, Codex, Cursor, or Antigravity what to build, which traps to avoid, and how to test it. Standard GDScript — **no `npm install`, no `.NET` required.**
 
 <p align="center">
   <a href="https://github.com/Henzen3d/godot-4-development/actions/workflows/ci.yml"><img src="https://github.com/Henzen3d/godot-4-development/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -96,7 +97,7 @@ env = { GODOT_PATH = "/absolute/path/to/godot", GODOT_MCP_TOOL_MODE = "compact" 
 
 - Copy-paste JSON templates (including Windows `console.exe` and VS Code `.vscode/mcp.json`): [`godot-mcp/examples/`](godot-mcp/examples/) and [`godot-mcp/README.md`](godot-mcp/README.md).
 - Install the addon into a game with `bridge_install` (preserves existing plugins); remove before export with `bridge_uninstall`.
-- Security hardening (loopback-only, debug-build-only runtime bridge, HTTP/non-JSON rejection, optional `GODOT_MCP_TOKEN`, screenshot path checks): [`SECURITY.md`](SECURITY.md).
+- Security hardening (loopback-only, debug-build-only runtime bridge, HTTP/non-JSON rejection, zero-config fail-closed 128-bit shared token (auto-managed file or `GODOT_MCP_TOKEN`), screenshot path checks): [`SECURITY.md`](SECURITY.md).
 - Also compatible with external MCP servers — see [`references/godot-mcp-tools.md`](references/godot-mcp-tools.md).
 
 > [!NOTE]
@@ -110,7 +111,7 @@ Critical patterns were checked manually against a real **Godot 4.8-stable** inst
 
 | Area | Failure Mode Caught | Fix Documented / Shipped |
 |---|---|---|
-| **`runtime_bridge.gd`** | `game_get_logs` missed errors; `Input.action_press()` skipped `_unhandled_input()`; `action_tap` froze during hitstop; accepted HTTP `POST` lines | `Mutex`-guarded `Logger` (`4.5+`), `InputEventAction` dispatch, `ignore_time_scale = true` timer, debug-only startup, HTTP/non-JSON drop, optional `GODOT_MCP_TOKEN` |
+| **`runtime_bridge.gd`** | `game_get_logs` missed errors; `Input.action_press()` skipped `_unhandled_input()`; `action_tap` froze during hitstop; accepted HTTP `POST` lines | `Mutex`-guarded `Logger` (`4.5+`), `InputEventAction` dispatch, `ignore_time_scale = true` timer, debug-only startup, HTTP/non-JSON drop, fail-closed auto-shared 128-bit token |
 | **`testing-and-ci.md`** | Bare `assert()` / `SCRIPT ERROR` and `--quit-after` still exit `0` in `--headless` | Return-`true` sentinel + failing watchdog (`quit(1)`) + log error scan |
 | **`voxel-sandbox-3d.md`** | CCW winding produced inside-out cubes; `vertex_color_use_as_albedo` defaults `false`; `int()` broke negative DDA | `CLOCKWISE` winding (`BoxMesh`), feet-origin inset AABB, `create_trimesh_shape()`, `floori()` / `INF` DDA guards |
 | **`tower-defense.md` & Nav** | Side-pocket enemy trap passed `spawn → goal`; `bake_navigation_mesh(false)` stayed empty for 4+ frames | Unique active-enemy-cell path check; `NavigationServer3D` runtime bake + `map_get_iteration_id() != 0` |
