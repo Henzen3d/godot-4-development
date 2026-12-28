@@ -19,7 +19,7 @@
     "url": "https://github.com/Henzen3d/godot-4-development/issues"
   },
   "bin": {
-    "godot-mcp": "./src/server.mjs"
+    "godot-mcp": "src/server.mjs"
   },
   "files": [
     "src/",
