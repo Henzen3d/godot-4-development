@@ -36,7 +36,7 @@
   "scripts": {
     "start": "node ./src/server.mjs",
     "start:compact": "node -e \"process.env.GODOT_MCP_TOOL_MODE='compact'; import('./src/server.mjs')\"",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/advanced-and-subsystems.test.mjs tests/bridge-protocol.test.mjs tests/mcp-server.test.mjs tests/paths-and-tscn.test.mjs"
   },
   "keywords": [
     "godot",
